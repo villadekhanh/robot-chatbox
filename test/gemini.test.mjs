@@ -15,7 +15,7 @@ chay('hỏi thường: đúng địa chỉ, khóa, nội dung',()=>gemini({text:
   assert.deepEqual(r.doc,['Chào bạn.','Mình khỏe!']);
 });
 chay('gọi công cụ rồi trả lời, giữ chữ ký suy luận',(q,i)=>i?gemini({text:'Đã đặt.'}):gemini({functionCall:{name:'hen_gio',args:{giay:600,noi_dung:'tắt bếp'}},thoughtSignature:'KY'}),async r=>{
-  await r.hoi('10 phút nữa nhắc tôi tắt bếp');
+  await r.hoi('10 phút nữa nhắc tôi tắt bếp rồi kể chuyện');   // còn ý khác nên phải hỏi AI tiếp
   assert.equal(r.lay('NHAC').length,1);assert.equal(r.lay('NHAC')[0].nd,'tắt bếp');
   const c=r.goi[1].body.contents;assert.equal(c[1].parts[0].thoughtSignature,'KY');
   assert.equal(c[2].role,'user');assert.equal(c[2].parts[0].functionResponse.name,'hen_gio');assert.equal(c[2].parts[0].functionResponse.response.noi_dung,'tắt bếp');

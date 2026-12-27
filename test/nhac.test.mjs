@@ -1,0 +1,24 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {mo,json,gemini} from './khung.mjs';
+const goi=(...f)=>gemini(...f.map(([name,args])=>({functionCall:{name,args}})));
+const chay=(ten,cau,ds,f,them={})=>test(ten,async()=>{const r=mo({luu:{chatbox:{khoa:'AIzaKHOA_GIA_123',duong:'tietkiem',...them}},traLoi:(q,i)=>i?gemini({text:'AI đáp.'}):goi(...ds)});try{await r.hoi(cau);await f(r)}finally{r.dong()}});
+const H=['hen_gio',{giay:600,noi_dung:'tắt bếp'}];
+chay('chỉ đặt nhắc: tự báo, không hỏi AI lần hai','10 phút nữa nhắc tôi tắt bếp',[H],r=>{assert.equal(r.goi.length,1);assert.deepEqual(r.doc,['Rồi nhé.','10 phút nữa mình sẽ nhắc bạn: tắt bếp.']);
+  assert.deepEqual(r.lay('P.lich').map(x=>x.role),['user','model','user','model']);assert.equal(r.lay('NHAC').length,1)});
+chay('câu còn ý khác thì AI trả lời tiếp','10 phút nữa nhắc tôi tắt bếp, thời tiết thế nào',[H],r=>{assert.equal(r.goi.length,2);assert.deepEqual(r.doc,['AI đáp.'])});
+chay('đặt hụt thì AI giải thích','nhắc tôi hôm qua',[['nhac_luc',{thoi_diem:'2020-01-01T08:00',noi_dung:'x'}]],r=>{assert.equal(r.goi.length,2);assert.equal(r.lay('NHAC').length,0)});
+chay('vai tiếng Anh: để AI nói','nhắc tôi',[H],r=>assert.equal(r.goi.length,2),{vai:'tienganh'});
+test('đọc giờ tự nhiên',()=>{const r=mo();try{assert.equal(r.e('lauNoi(5400)'),'1 tiếng 30 phút');assert.equal(r.e('lauNoi(45)'),'45 giây');
+  assert.equal(r.e('(()=>{const d=new Date();d.setDate(d.getDate()+1);d.setHours(8,0,0,0);return gioNoi(+d)})()'),'8 giờ ngày mai');assert.match(r.e('gioNoi(+new Date(2031,2,5,20,30))'),/^20 giờ 30 ngày 5 tháng 3$/)}finally{r.dong()}});
+const N={id:'n',loai:'openai',ten:'Nhà',dc:'https://nha.example/v1',khoa:'khoa-nha-123456',mau:'m',nhac:true};
+const cho=async f=>{for(let i=0;i<200&&!f();i++)await new Promise(r=>setTimeout(r,3));assert.ok(f())};
+test('gửi nhắc việc về homelab; chạm tắt chuông mới bỏ',async()=>{let ma=200;const r=mo({luu:{'chatbox-nao':[N]},traLoi:()=>json({},ma)});try{
+  await cho(()=>r.goi.length===1&&!r.e('dangGui'));assert.deepEqual(r.goi[0].body.nhac,[]);assert.equal(r.goi[0].url,'https://nha.example/v1/nhac');assert.equal(r.goi[0].headers.Authorization,'Bearer khoa-nha-123456');
+  r.e("themNhac(Date.now()+60000,'uống thuốc')");await cho(()=>r.goi.length===2&&!r.e('dangGui'));assert.equal(r.goi[1].body.nhac[0].nd,'uống thuốc');assert.equal(r.goi[1].body.may,r.lay('MAY'));
+  r.e("dangReo=NHAC[0];$('bao').hidden=false");ma=500;
+  r.e("$('bao').onclick()");assert.equal(r.lay('NHAC').length,0);await cho(()=>r.goi.length===3&&!r.e('dangGui'));assert.equal(r.e('canGui'),true);
+  ma=200;r.e('dongBo()');await cho(()=>r.goi.length===4&&!r.e('dangGui'));assert.deepEqual(r.goi[3].body.nhac,[]);assert.equal(r.e('canGui'),false)}finally{r.dong()}});
+test('không bật thì không gửi nhắc việc đi đâu',async()=>{const r=mo({luu:{'chatbox-nao':[{...N,nhac:false}]},traLoi:()=>json({})});try{r.e("themNhac(Date.now()+60000,'x')");await new Promise(x=>setTimeout(x,30));assert.equal(r.goi.length,0)}finally{r.dong()}});
+test('nét mặt theo lời',()=>{const r=mo();try{const m=t=>{r.g.__t=t;r.e('delete document.body.dataset.m;netMat(window.__t)');return r.e('document.body.dataset.m')||''};
+  for(const[t,k]of[['Mình yêu bạn lắm!','tim'],['Khen vậy mình ngượng quá.','nguong'],['Đùa thôi mà.','nhay'],['Yêu cầu này khó quá.',''],['Tim bơm máu.',''],['Ôi, đẹp quá!','ngac'],['Mình ở Hồ Chí Minh thôi.','']])assert.equal(m(t),k,t);
+  const s=t=>{r.g.__t=t;r.e('delete document.body.dataset.m;ngheSai(window.__t)');return r.e('document.body.dataset.m')||''};
+  for(const[t,k]of[['nháy mắt đi','nhay'],['thả tim nào','tim'],['đừng nháy mắt nữa',''],['làm mặt buồn xem','buon'],['làm mặt buồn ngủ xem','buonngu'],['làm mặt ngạc nhiên','ngac'],['cười lên nào','vui']])assert.equal(s(t),k,t)}finally{r.dong()}});
