@@ -112,6 +112,12 @@ small{color:#9aa8bd;font-size:14px;line-height:1.45}
   <label>Khóa Gemini API
     <input id="khoa" type="password" autocomplete="off" autocapitalize="off" spellcheck="false">
     <small>Tạo tại aistudio.google.com. Khóa chỉ lưu trong trình duyệt của máy này và chỉ gửi tới Google. Có thể bỏ trống nếu dùng hãng khác ở mục Bộ não AI.</small></label>
+  <label>Khóa Gemini trả phí (không bắt buộc)
+    <input id="khoaTra" type="password" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <small>Chỉ dùng khi khóa ở trên hết lượt miễn phí. Hãy tạo khóa này trong một project Google riêng, nạp trước và đừng bật tự nạp.</small></label>
+  <label>Mỗi ngày trả tối đa (USD)<input id="tran" type="number" min="0" max="999" step="0.01" inputmode="decimal">
+    <small>Chạm mức này thì robot chuyển sang đường tiết kiệm tới hết ngày. Đây là số robot tự ước, số thật xem trong Google AI Studio.</small></label>
+  <small id="tien" style="white-space:pre-line"></small>
   <label>Tên robot<input id="ten" maxlength="40"></label>
   <label>Robot gọi bạn là<input id="goi" maxlength="40"></label>
   <label>Robot tự xưng là<input id="xung" maxlength="40"></label>
@@ -169,16 +175,21 @@ small{color:#9aa8bd;font-size:14px;line-height:1.45}
 </form></div>
 <script>
 'use strict';
-const PHIEN_BAN=2026122711;                        // tăng số này mỗi lần đăng bản mới
+const PHIEN_BAN=2026122712;                        // tăng số này mỗi lần đăng bản mới
 const CAC_MAU=['gemini-4-live','gemini-live-1'];      // dùng lần lượt: hết lượt mẫu này thì sang mẫu kia
 const MAU_CHU=['gemini-3.5-flash-lite','gemini-3.1-flash-lite'];   // đường tiết kiệm: máy tự nghe, tự đọc
 let HET={};try{HET=JSON.parse(localStorage.getItem('chatbox-het')||'{}')}catch(e){}
-const danhHet=(m,ms)=>{HET[m]=Date.now()+ms;CAT('chatbox-het',HET)};const chonMau=()=>CAC_MAU.find(m=>!(HET[m]>Date.now()));
+const danhHet=(m,ms)=>{HET[m]=Date.now()+ms;CAT('chatbox-het',HET)};
+const MAU_TRA=['gemini-live-1','gemini-4-live'];      // khóa trả phí: mẫu có giảm giá phần nói lại đứng trước
+// Đường giọng hay: khóa miễn phí trước, hết lượt thì khóa trả phí nếu chưa chạm mức trần trong ngày. {m: mẫu, tra, id: tên trong HET}
+function chonMau(){
+  const con=id=>!(HET[id]>Date.now()),m=C.khoa&&CAC_MAU.find(con);if(m)return{m,tra:false,id:m};
+  const t=conTien()&&MAU_TRA.find(x=>con('tra|'+x));return t?{m:t,tra:true,id:'tra|'+t}:null}
 const DIA_CHI='wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent';
 const DEM=.3;                    // giây âm thanh để dành trước khi phát, chống đứt tiếng
 const IM_LANG=90000;             // không ai nói gì thì tự nghỉ, để đỡ tốn lượt dùng
 const $=i=>document.getElementById(i);
-const MAC={khoa:'',ten:'Bống',goi:'bạn',xung:'mình',tinh:'Vui vẻ, thân thiện, hơi hài hước, trả lời ngắn gọn.',giong:'Kore',tim:true,ngat:false,sang:true,noi:'hcm',vai:'chinh',duong:'tudong',tinBat:true,tinGio:'06:15',loa:'',loaNho:true,nhoChuyen:true,saoNha:true};
+const MAC={khoa:'',ten:'Bống',goi:'bạn',xung:'mình',tinh:'Vui vẻ, thân thiện, hơi hài hước, trả lời ngắn gọn.',giong:'Kore',tim:true,ngat:false,sang:true,noi:'hcm',vai:'chinh',duong:'tudong',tinBat:true,tinGio:'06:15',loa:'',loaNho:true,nhoChuyen:true,saoNha:true,khoaTra:'',tran:'0.5'};
 const GIONG={Kore:'Kore',Puck:'Puck',Charon:'Charon',Aoede:'Aoede',Fenrir:'Fenrir',Zephyr:'Zephyr'};
 let C={...MAC};try{C={...MAC,...JSON.parse(localStorage.getItem('chatbox')||'{}')}}catch(e){}
 const VAI={
@@ -210,12 +221,39 @@ for(const v in VAI)$('vai').add(new Option(VAI[v].ten,v));
 for(const g in GIONG)$('giong').add(new Option(GIONG[g],g));
 
 let NK=[];try{NK=JSON.parse(localStorage.getItem('chatbox-nk')||'[]')}catch(e){}
-const che=(t,...them)=>{t=String(t);for(const k of [C.khoa,...NAO.map(n=>n.khoa),...them])if(k&&k.length>5)t=t.split(k).join('***');return t.replace(/AIza[\w-]+|key=[^&\s]+|\b(sk|gsk|xai)-[\w*.-]+|\bgsk_[\w*.-]+/g,'***')};
+const che=(t,...them)=>{t=String(t);for(const k of [C.khoa,C.khoaTra,...NAO.map(n=>n.khoa),...them])if(k&&k.length>5)t=t.split(k).join('***');return t.replace(/AIza[\w-]+|key=[^&\s]+|\b(sk|gsk|xai)-[\w*.-]+|\bgsk_[\w*.-]+/g,'***')};
 const ghi=t=>{NK.push(new Date().toLocaleTimeString('vi-VN')+' '+che(t));NK=NK.slice(-40);try{localStorage.setItem('chatbox-nk',JSON.stringify(NK))}catch(e){}};
 let P=null;                      // phiên đang chạy
 let khoaMan=null,hen;
 const trangThai=s=>{document.body.dataset.s=s};
 const noi=t=>{$('chu').textContent=t};
+
+// ---------- ước tính tiền Gemini Live ----------
+// USD cho 1 triệu token, theo ai.google.dev/gemini-api/docs/pricing ngày 27/12/2026. Lượt miễn phí cũng tính thử, để biết nếu trả tiền thì tốn bao nhiêu.
+const GIA={vao:{TEXT:.75,AUDIO:3,IMAGE:1,VIDEO:1},ra:{TEXT:4.5,AUDIO:12},nho:{'gemini-live-1':.05}};
+let TIEN=LAY('chatbox-tien',{});                    // {'2026-12-27': {tra, thu}}: đã trả, và tính thử của lượt miễn phí
+const homNay=()=>new Date().toLocaleDateString('sv-SE'),daTra=()=>(TIEN[homNay()]||{}).tra||0,conTien=()=>!!C.khoaTra&&daTra()<(Number(C.tran)||0);
+function giaToken(u,mau){                            // tiền của một lần Google báo số token
+  const so=x=>Math.max(0,Number(x)||0),gom=(ds,tong,loai)=>{const o={};let c=0;for(const d of ds||[]){const n=so(d.tokenCount);o[d.modality]=(o[d.modality]||0)+n;c+=n}if(so(tong)>c)o[loai]=(o[loai]||0)+so(tong)-c;return o};   // phần không ghi loại thì tính theo giá âm thanh
+  const vao=gom(u.promptTokensDetails,u.promptTokenCount,'AUDIO'),nho=gom(u.cacheTokensDetails,u.cachedContentTokenCount,'TEXT'),ra=gom(u.responseTokensDetails,u.responseTokenCount,'AUDIO'),cu=gom(u.toolUsePromptTokensDetails,u.toolUsePromptTokenCount,'TEXT'),h=GIA.nho[mau]===undefined?1:GIA.nho[mau];
+  let t=so(u.thoughtsTokenCount)*GIA.ra.TEXT;
+  for(const k in vao)t+=(vao[k]-Math.min(vao[k],nho[k]||0)*(1-h))*(GIA.vao[k]||3);
+  for(const k in cu)t+=cu[k]*(GIA.vao[k]||3);for(const k in ra)t+=ra[k]*(GIA.ra[k]||12);
+  return t/1e6}
+function congTien(p,t){
+  if(!(t>0))return;const n=homNay(),x=TIEN[n]||(TIEN[n]={tra:0,thu:0}),k=p.tra?'tra':'thu';x[k]=(x[k]||0)+t;p.tien=(p.tien||0)+t;
+  for(const d of Object.keys(TIEN).sort().slice(0,-62))delete TIEN[d];CAT('chatbox-tien',TIEN)}
+function nhanToken(p,u){                             // trong một lượt Google có thể báo lại số lớn dần: thay số cũ; sau khi gọi công cụ là lần tính mới: cộng thêm
+  const l=p.luotT||(p.luotT=[]),c=l[l.length-1];if(c&&c.promptTokenCount===u.promptTokenCount&&(Number(u.responseTokenCount)||0)>=(Number(c.responseTokenCount)||0))l[l.length-1]=u;else l.push(u);
+  const t=l.reduce((s,x)=>s+giaToken(x,p.mau),0);congTien(p,t-(p.luotTien||0));p.luotTien=Math.max(t,p.luotTien||0)}
+function chotLuot(p){                                // hết một lượt; Google không báo token thì tự ước theo số giây, để mức trần vẫn có tác dụng
+  if(p.luotT){const u=p.luotT[p.luotT.length-1];ghi(`token vào ${u.promptTokenCount||0} (nhớ sẵn ${u.cachedContentTokenCount||0}) ra ${u.responseTokenCount||0}, ${p.luotT.length} lần, ${p.tra?'trả':'tính thử'} $${(p.luotTien||0).toFixed(4)}`)}
+  else if(p.giayNoi>0)congTien(p,(p.giayNoi*25*GIA.ra.AUDIO+(p.giayCu||0)*25*GIA.vao.AUDIO+5000*GIA.vao.TEXT)/1e6);
+  p.giayCu=(p.giayCu||0)+(p.giayNoi||0)+8;p.giayNoi=0;p.luotT=null;p.luotTien=0}
+const usd=x=>'$'+(x<.1&&x>0?x.toFixed(3):x.toFixed(2));
+function veTien(){
+  const n=homNay(),th=n.slice(0,7),cong=(k,f)=>Object.entries(TIEN).filter(([d])=>f(d)).reduce((s,[,x])=>s+(x[k]||0),0),ng=Object.keys(TIEN).filter(d=>TIEN[d].tra+TIEN[d].thu>0),tb=ng.length?ng.reduce((s,d)=>s+TIEN[d].tra+TIEN[d].thu,0)/ng.length:0;
+  $('tien').textContent=`Đã trả: hôm nay ${usd(cong('tra',d=>d===n))}, tháng này ${usd(cong('tra',d=>d.startsWith(th)))}.\nLượt miễn phí nếu phải trả: hôm nay ${usd(cong('thu',d=>d===n))}, tháng này ${usd(cong('thu',d=>d.startsWith(th)))}.`+(ng.length?`\nTính cả hai, mỗi ngày có dùng khoảng ${usd(tb)}, tức ${usd(tb*30)} một tháng.`:'')}
 
 function amHomNay(){const d=new Date(),a=amLich(d);if(!a)return'';
   const tet=[a.y,a.y+1].map(y=>thangAm(y)[0]).find(x=>x&&x[2]>soNgay(d));return` Âm lịch hôm nay là ${amNoi(a)}.`+(tet?` Mùng một Tết tới là ngày ${tuNgay(tet[2]).toLocaleDateString('vi-VN')}, còn ${tet[2]-soNgay(d)} ngày.`:'')}
@@ -263,13 +301,13 @@ const CONG_CU=[
   ham('tat_camera','Tắt camera'),
   ham('doi_nhan_vat','Đổi nhân vật',{nhan_vat:{type:'STRING',enum:Object.keys(VAI),description:Object.entries(VAI).map(([k,v])=>k+' = '+v.ten).join(', ')}},['nhan_vat']),
   ham('ket_thuc','Kết thúc cuộc trò chuyện sau lời chào tạm biệt',null,null,'NON_BLOCKING')];
-function cauHinh(tim,tiep,mau){
+function cauHinh(tim,tiep,mau,gon){                 // gon: khóa trả phí, bỏ bớt phần nói đã cũ vì mỗi lượt đều tính tiền lại
   const s={model:'models/'+mau,
     generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:C.giong}},languageCode:(VAI[C.vai]||{}).ma||'vi-VN'}},
     systemInstruction:{parts:[{text:huongDan()+(tim?'':'\nHiện không tra cứu được trên mạng. Ngoài các công cụ đã có, hỏi điều mới xảy ra hay giá cả thì nói thẳng là chưa tra được, đừng đoán.')}]},inputAudioTranscription:{},outputAudioTranscription:{},
     realtimeInputConfig:{activityHandling:C.ngat?'START_OF_ACTIVITY_INTERRUPTS':'NO_INTERRUPTION',
       automaticActivityDetection:{startOfSpeechSensitivity:'START_SENSITIVITY_LOW',silenceDurationMs:600}},
-    contextWindowCompression:{slidingWindow:{}},sessionResumption:tiep?{handle:tiep}:{},
+    contextWindowCompression:gon?{triggerTokens:'16000',slidingWindow:{targetTokens:'9000'}}:{slidingWindow:{}},sessionResumption:tiep?{handle:tiep}:{},
     tools:[{functionDeclarations:CONG_CU}]};
   if(tim)s.tools.push({googleSearch:{}});
   return{setup:s};
@@ -615,8 +653,8 @@ process(i){const c=i[0][0];if(c)for(let k=0;k<c.length;k++){const v=Math.max(-1,
 
 async function batDau(){
   if(P)return;
-  if(!naoDung().length){moCai();return}
-  if(C.duong==='tietkiem'||!C.khoa||!chonMau())return batDauChu();
+  if(!naoDung().length&&!C.khoaTra){moCai();return}
+  if(C.duong==='tietkiem'||!chonMau())return batDauChu();
   const p=P={ws:null,nguon:new Set(),gio:0,tiep:null,san:false,tim:C.tim,cu:Date.now(),lanLoi:0,phu:'',xongLuot:true,dem:DEM,hut:0,imTu:0};
   if(!AM)AM=new AudioContext();AM.resume();           // mở sẵn loa cho chuông nhắc việc
   trangThai('noi_mang');noi('Đang kết nối…');
@@ -856,10 +894,11 @@ function taoDoc(p){                                 // đọc dần từng câu;
   return d;
 }
 function noiMang(p){
-  p.san=false;const m=chonMau()||CAC_MAU[0];if(p.mau!==m){p.mau=m;p.tiep=null;p.tim=C.tim}
-  if(HET[m+'+tim']>Date.now())p.tim=false;const coTim=p.tim;
-  const ws=p.ws=new WebSocket(DIA_CHI+'?key='+encodeURIComponent(C.khoa));
-  ws.onopen=()=>ws.send(JSON.stringify(cauHinh(p.tim,p.tiep,m)));
+  const chon=chonMau();if(!chon)return sangChu(p);
+  p.san=false;const{m,id}=chon;if(p.duongId!==id){p.duongId=id;p.mau=m;p.tra=chon.tra;p.tiep=null;p.tim=C.tim;p.gonLoi=false}
+  const gon=p.tra&&!p.gonLoi;if(HET[id+'+tim']>Date.now())p.tim=false;const coTim=p.tim;
+  const ws=p.ws=new WebSocket(DIA_CHI+'?key='+encodeURIComponent(p.tra?C.khoaTra:C.khoa));
+  ws.onopen=()=>ws.send(JSON.stringify(cauHinh(p.tim,p.tiep,m,gon)));
   ws.onmessage=async e=>{
     let j;try{j=JSON.parse(typeof e.data==='string'?e.data:await e.data.text())}catch(x){return}
     if(P===p&&p.ws===ws)nhan(p,j);
@@ -868,21 +907,27 @@ function noiMang(p){
     if(P!==p||p.ws!==ws)return;
     ghi('mất kết nối '+e.code+' '+(e.reason||''));
     const l=(e.reason||'').toLowerCase();
+    if(p.tra&&/api key|api_key|unauthenticated|permission|prepay|depleted|payment required/.test(l)){      // khóa trả phí hỏng hoặc hết tiền: thôi dùng một giờ, đi tiếp bằng đường tiết kiệm
+      ghi('khóa trả phí '+(/prepay|depleted|payment/.test(l)?'hết tiền':'không dùng được'));for(const x of MAU_TRA)danhHet('tra|'+x,3600000);return sangChu(p)}
     if(/api key|api_key|unauthenticated|permission/.test(l))return dung('Khóa API không đúng hoặc chưa được phép. Mở Cài đặt để nhập lại.');
     if(/prepay|depleted|payment required/.test(l))return dung('Khóa trả phí này đang hết tiền trả trước. Nạp trong AI Studio, hoặc đổi lại khóa miễn phí trong Cài đặt.');
     if(/quota|exhausted|rate.?limit|too many|billing|not found|not supported for/.test(l)){
-      if(coTim){danhHet(m+'+tim',3600000);ghi('tìm Google hết lượt, nối lại không kèm tìm kiếm');catLoi(p);p.boQua=false;p.tiep=null;trangThai('noi_mang');return noiMang(p)}
-      danhHet(m,3600000);                     // một giờ sau mới thử lại mẫu này
-      if(chonMau()){ghi('chuyển sang '+chonMau());catLoi(p);p.xongLuot=true;p.boQua=false;trangThai('noi_mang');noi('Đang đổi sang đường dự phòng…');return noiMang(p)}
-      ghi('chuyển sang đường tiết kiệm');P=null;don(p);tatCam();batDauChu();if(P)P.ke=p.ke;return;
+      if(coTim){danhHet(id+'+tim',3600000);ghi('tìm Google hết lượt, nối lại không kèm tìm kiếm');catLoi(p);p.boQua=false;p.tiep=null;trangThai('noi_mang');return noiMang(p)}
+      danhHet(id,3600000);                    // một giờ sau mới thử lại mẫu này
+      const sau=chonMau();if(sau){ghi('chuyển sang '+sau.m+(sau.tra?' (trả phí)':''));catLoi(p);p.xongLuot=true;p.boQua=false;trangThai('noi_mang');noi('Đang đổi sang đường dự phòng…');return noiMang(p)}
+      return sangChu(p);
     }
     if(++p.lanLoi>4)return dung(navigator.onLine?'Mất kết nối với Gemini. Chạm để thử lại.':'Máy đang mất mạng Wi-Fi.');
-    if(!p.san&&p.tim)p.tim=false;      // có thể tài khoản không dùng được tìm kiếm
+    if(!p.san&&gon)p.gonLoi=true;      // có thể mẫu này không nhận mức cắt bớt
+    else if(!p.san&&p.tim)p.tim=false;      // có thể tài khoản không dùng được tìm kiếm
     setTimeout(()=>{if(P===p)noiMang(p)},700*p.lanLoi);
   };
 }
+function sangChu(p){                                 // bỏ Gemini Live giữa chừng, nói tiếp bằng đường tiết kiệm
+  ghi('chuyển sang đường tiết kiệm');chotLuot(p);P=null;don(p);tatCam();batDauChu();if(P)P.ke=p.ke}
 function nhan(p,j){
-  if(j.setupComplete){p.san=true;p.cu=Date.now();ghi('đã kết nối '+p.mau);trangThai('nghe');noi(C.ten+' đang nghe…');if(p.chao){p.ws.send(JSON.stringify({realtimeInput:{text:p.chao}}));p.chao='';trangThai('nghi')}return}
+  if(j.usageMetadata)nhanToken(p,j.usageMetadata);
+  if(j.setupComplete){p.san=true;p.cu=Date.now();ghi('đã kết nối '+p.mau+(p.tra?' (trả phí)':''));trangThai('nghe');noi(C.ten+' đang nghe…');if(p.chao){p.ws.send(JSON.stringify({realtimeInput:{text:p.chao}}));p.chao='';trangThai('nghi')}return}
   if(j.sessionResumptionUpdate&&j.sessionResumptionUpdate.resumable)p.tiep=j.sessionResumptionUpdate.newHandle;
   if(j.goAway){ghi('Google yêu cầu nối lại');const cu=p.ws;noiMang(p);cu.close(1000);return}
   if(j.toolCall){goiCongCu(p,j.toolCall.functionCalls||[]);return}
@@ -892,7 +937,7 @@ function nhan(p,j){
     p.cauDay=(p.cauDay||'')+s.inputTranscription.text;p.cauNghe=(p.cauNghe||'')+s.inputTranscription.text;if(ngheSai(p.cauNghe))p.cauNghe='';}
   if(p.boQua){if(s.turnComplete||s.interrupted){p.boQua=false;p.xongLuot=true}return}
   if(s.outputTranscription&&s.outputTranscription.text){
-    if(p.xongLuot){keLai(p,'Người dùng',p.cauDay);p.cauDay='';p.phu='';p.xongLuot=false;p.daLac=false;p.cauNghe=''}
+    if(p.xongLuot){chotLuot(p);keLai(p,'Người dùng',p.cauDay);p.cauDay='';p.phu='';p.xongLuot=false;p.daLac=false;p.cauNghe=''}
     p.phu+=s.outputTranscription.text;noi(p.phu.trim().slice(-220));netMat(p.phu);if(!p.daLac)p.daLac=lacGat(dongTac(p.phu));
   }
   for(const x of (s.modelTurn&&s.modelTurn.parts)||[])if(x.inlineData&&/^audio\/pcm/.test(x.inlineData.mimeType))phat(p,x.inlineData.data);
@@ -900,6 +945,7 @@ function nhan(p,j){
 }
 function phat(p,d){
   const t=atob(d),n=t.length>>1;if(!n)return;
+  p.giayNoi=(p.giayNoi||0)+n/24000;
   const b=p.ra.createBuffer(1,n,24000),c=b.getChannelData(0);
   for(let i=0;i<n;i++){let v=t.charCodeAt(2*i)|t.charCodeAt(2*i+1)<<8;if(v>32767)v-=65536;c[i]=v/32768}
   const q=p.ra.createBufferSource();q.buffer=b;q.connect(p.do);
@@ -912,13 +958,13 @@ function phat(p,d){
   p.nguon.add(q);if(document.body.dataset.s!=='noi')trangThai('noi');p.cu=Date.now();
   q.onended=()=>{p.nguon.delete(q);p.cu=Date.now();if(!p.nguon.size){p.imTu=Date.now()+350;if(p.xongLuot)hetCau(p)}};
 }
-function hetCau(p){p.dangNoi=false;if(P===p&&p.ketThuc){dung('',p.vi||'chào tạm biệt');if(p.sau)p.sau();return}
+function hetCau(p){p.dangNoi=false;if(P===p&&p.tra&&!p.ketThuc&&!conTien()){ghi('chạm mức trần hôm nay');return sangChu(p)}if(P===p&&p.ketThuc){dung('',p.vi||'chào tạm biệt');if(p.sau)p.sau();return}
   if(P===p&&p.san)trangThai('nghe')}
 function catLoi(p){for(const q of p.nguon){q.onended=null;try{q.stop()}catch(e){}}p.nguon.clear();p.gio=0;p.xongLuot=true;hetCau(p)}
 function theoDoi(p){
   const a=new Uint8Array(p.do.fftSize),mieng=$('mieng');let ngam=true;
   p.canh=setInterval(()=>{if(!p.xongLuot&&!p.nguon.size&&Date.now()-p.cu>12000){p.xongLuot=true;p.boQua=false;hetCau(p)}   // phòng khi Google không báo hết câu
-    if(P===p&&p.san&&!p.nguon.size&&Date.now()-p.cu>IM_LANG)dung('','im lặng lâu')},1000);
+    if(P===p&&p.san&&!p.nguon.size&&Date.now()-p.cu>(p.tra?40000:IM_LANG))dung('','im lặng lâu')},1000);
   p.nhip=setInterval(()=>{                          // miệng: 12 lần/giây là đủ
     if(!p.nguon.size){if(!ngam){mieng.style.transform='';ngam=true}return}
     p.do.getByteTimeDomainData(a);let s=0;for(const v of a)s+=(v-128)**2;
@@ -935,13 +981,13 @@ function don(p){
   for(const c of [p.ra,p.vao])if(c&&c.state!=='closed')c.close();
 }
 function dung(loi,vi){
-  const p=P;P=null;if(p){don(p);nhacNho(false);henTom(p)}
+  const p=P;P=null;if(p){if(!p.chu)chotLuot(p);don(p);nhacNho(false);henTom(p)}
   tatCam();giuSang();delete document.body.dataset.m;
   clearTimeout(hen);$('mieng').style.transform='';
   if(p)ghi(loi?'dừng: '+loi:'nghỉ ('+(vi||'?')+')');
   if(loi){trangThai('loi');noi(loi);hen=setTimeout(()=>{if(!P)nghi()},12000)}else nghi();
 }
-function nghi(){trangThai('ngu');noi(naoDung().length?'Chạm để nói chuyện với '+C.ten:'Chạm để cài đặt lần đầu');dongHo()}
+function nghi(){trangThai('ngu');noi(naoDung().length||C.khoaTra?'Chạm để nói chuyện với '+C.ten:'Chạm để cài đặt lần đầu');dongHo()}
 function veDS(){
   const ve=(id,ds,chu,xoa,trong)=>{const u=$(id);u.textContent='';if(!ds.length){const l=document.createElement('small');l.textContent=trong;u.append(l)}
     ds.forEach(x=>{const l=document.createElement('li'),a=document.createElement('span'),b=document.createElement('button');a.textContent=chu(x);b.type='button';b.textContent='Xóa';b.onclick=()=>{xoa(x);veDS()};l.append(a,b);u.append(l)})};
@@ -1012,13 +1058,13 @@ $('nThu').onclick=async()=>{                        // hỏi thật một câu c
 
 // ---------- sao lưu ----------
 function taoSaoLuu(kem){
-  const cd={...C};if(!kem)delete cd.khoa;
+  const cd={...C};if(!kem){delete cd.khoa;delete cd.khoaTra}
   return{loai:'robot-chatbox',ban:1,luc:new Date().toISOString(),cai_dat:cd,nao:NAO.map(({khoa,...n})=>kem&&khoa?{...n,khoa}:n),nho:NHO,nhac:NHAC,tom:TOM,ds:DSACH};
 }
 function nhapSaoLuu(j){
   if(!j||j.loai!=='robot-chatbox'||j.ban!==1)throw Error('Tệp này không phải bản sao lưu của robot.');
-  const c=j.cai_dat||{},chon={giong:Object.keys(GIONG),vai:Object.keys(VAI),noi:Object.keys(NOI),duong:['tudong','tietkiem']};if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(c.tinGio))delete c.tinGio;
-  for(const k in MAC)if(typeof c[k]===typeof MAC[k]&&(!chon[k]||chon[k].includes(c[k]))&&(k!=='khoa'||c.khoa))C[k]=typeof c[k]==='string'?c[k].slice(0,1500):c[k];
+  const c=j.cai_dat||{},chon={giong:Object.keys(GIONG),vai:Object.keys(VAI),noi:Object.keys(NOI),duong:['tudong','tietkiem']};if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(c.tinGio))delete c.tinGio;if(!/^\d{1,3}(\.\d{1,2})?$/.test(c.tran))delete c.tran;
+  for(const k in MAC)if(typeof c[k]===typeof MAC[k]&&(!chon[k]||chon[k].includes(c[k]))&&(!/^khoa/.test(k)||c[k]))C[k]=typeof c[k]==='string'?c[k].slice(0,1500):c[k];
   if(Array.isArray(j.nao)){
     const moi=chuanNao(j.nao).map(n=>{const cu=NAO.find(x=>x.id===n.id);return n.loai==='openai'&&!n.khoa&&cu&&cu.dc===n.dc?{...n,khoa:cu.khoa}:n});   // chỉ giữ khóa cũ khi đúng địa chỉ cũ
     NAO=chuanNao([...moi,...NAO.filter(x=>!moi.some(n=>n.id===x.id))]);
@@ -1046,7 +1092,7 @@ $('slTep').onchange=async()=>{const t=$('slTep').files[0];$('slTep').value='';if
   try{nhapSaoLuu(JSON.parse(await t.text()));moCai();$('slBao').textContent='Đã lấy lại từ tệp.'}
   catch(e){$('slBao').textContent=e.name==='SyntaxError'?'Tệp bị hỏng, không đọc được.':e.message}};
 
-function moCai(){if(P)dung('','mở cài đặt');veLoa();for(const k in MAC)if(typeof MAC[k]==='boolean')$(k).checked=C[k];else $(k).value=C[k];veDS();dongSua();veNao();$('slBao').textContent='';$('slKhoa').checked=false;$('nk').textContent='Bản '+PHIEN_BAN+'\n'+NK.slice().reverse().join('\n')||'Chưa có gì';$('cai').hidden=false}
+function moCai(){if(P)dung('','mở cài đặt');veLoa();veTien();for(const k in MAC)if(typeof MAC[k]==='boolean')$(k).checked=C[k];else $(k).value=C[k];veDS();dongSua();veNao();$('slBao').textContent='';$('slKhoa').checked=false;$('nk').textContent='Bản '+PHIEN_BAN+'\n'+NK.slice().reverse().join('\n')||'Chưa có gì';$('cai').hidden=false}
 $('mat').onclick=()=>{
   if(!P){clearTimeout(hen);batDau()}
   else if(document.body.dataset.s==='noi'){ghi('chạm để ngừng câu');const p=P,x=p.xongLuot;p.boQua=!x;catLoi(p);p.xongLuot=x}   // chỉ ngừng câu đang nói
@@ -1056,9 +1102,9 @@ $('mat').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('ma
 $('nut').onclick=moCai;$('dong').onclick=()=>{dongSua();$('cai').hidden=true;nghi()};
 $('f').onsubmit=e=>{e.preventDefault();
   if(dangSua!==null&&($('nKhoa').value||$('nMau').value)){$('nBao').textContent='Hãy bấm "Lưu hãng này" hoặc "Hủy" trước.';$('nSua').scrollIntoView({block:'center'});return}
-  const khoaCu=C.khoa;
+  const khoaCu=C.khoa+'|'+C.khoaTra;
   for(const k in MAC)C[k]=typeof MAC[k]==='boolean'?$(k).checked:$(k).value.trim()||MAC[k];
-  if(C.khoa!==khoaCu){HET={};CAT('chatbox-het',HET)}
+  if(C.khoa+'|'+C.khoaTra!==khoaCu){HET={};CAT('chatbox-het',HET)}
   CAT('chatbox',C);$('cai').hidden=true;nghi();capTroi();if(khoaMan&&!C.sang)khoaMan.release().catch(()=>{});giuSang()};
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&P)dung('','rời trang hoặc tắt màn hình');giuSang();if(!document.hidden)dongHo()});
 let moi=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();moi=e;$('caiDat').hidden=false});

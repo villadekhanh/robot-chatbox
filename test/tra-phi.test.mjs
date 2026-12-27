@@ -1,0 +1,28 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {mo} from './khung.mjs';
+const F='AIzaMIENPHI_12345',T='AIzaTRAPHI_67890',HET4={reason:'You exceeded your current quota'};
+const voi=(ten,chatbox,f,luu={})=>test(ten,async()=>{const r=mo({luu:{chatbox:{khoa:F,...chatbox},...luu}});try{
+  r.ws=[];r.g.WebSocket=class{constructor(u){this.u=u;this.readyState=1;this.gui=[];r.ws.push(this)}send(x){this.gui.push(JSON.parse(x))}close(){this.readyState=3}};
+  r.e("window.__chu=0;batDauChu=()=>{window.__chu++;P={chu:true,nguon:new Set(),lich:[]}}");
+  r.vao=()=>r.e("P={nguon:new Set(),xongLuot:true,tim:C.tim,lanLoi:0,ws:null};noiMang(P)");
+  r.cuoi=()=>{const w=r.ws.at(-1);return{khoa:new URL(w.u).searchParams.get('key'),w}};
+  r.mo=()=>{const w=r.ws.at(-1);w.onopen();return w.gui[0].setup};
+  r.dut=x=>r.ws.at(-1).onclose({code:1011,reason:'',...x});r.nhan=j=>{r.g.__j=j;r.e('nhan(P,window.__j)')};
+  await f(r)}finally{r.dong()}});
+const u=(vao,ra,nho=0)=>({promptTokenCount:vao,responseTokenCount:ra,promptTokensDetails:[{modality:'AUDIO',tokenCount:vao}],responseTokensDetails:[{modality:'AUDIO',tokenCount:ra}],...(nho?{cachedContentTokenCount:nho,cacheTokensDetails:[{modality:'AUDIO',tokenCount:nho}]}:{})});
+const gan=(a,b)=>assert.ok(Math.abs(a-b)<1e-9,a+' khác '+b);
+voi('miễn phí trước, hết cả hai mẫu mới tới khóa trả phí',{khoaTra:T,tim:false},r=>{r.vao();assert.equal(r.cuoi().khoa,F);let s=r.mo();assert.equal(s.model,'models/gemini-4-live');assert.deepEqual(s.contextWindowCompression,{slidingWindow:{}});
+  r.dut(HET4);assert.equal(r.cuoi().khoa,F);assert.equal(r.mo().model,'models/gemini-live-1');r.dut(HET4);assert.equal(r.cuoi().khoa,T);s=r.mo();assert.equal(s.model,'models/gemini-live-1');assert.deepEqual(s.contextWindowCompression,{triggerTokens:'16000',slidingWindow:{targetTokens:'9000'}});
+  r.dut(HET4);assert.equal(r.mo().model,'models/gemini-4-live');assert.equal(r.cuoi().khoa,T);assert.equal(r.e('__chu'),0);r.dut(HET4);assert.equal(r.e('__chu'),1);assert.doesNotMatch(r.lay('NK').join(),/AIza/)});
+voi('không có khóa trả phí: như cũ',{tim:false},r=>{r.vao();r.dut(HET4);r.dut(HET4);assert.equal(r.ws.length,2);assert.equal(r.e('__chu'),1)});
+voi('chỉ có khóa trả phí vẫn chạy',{khoa:'',khoaTra:T},r=>{r.vao();assert.equal(r.cuoi().khoa,T)});
+voi('khóa trả phí hết tiền hoặc sai: sang tiết kiệm, không báo lỗi',{khoa:'',khoaTra:T},r=>{for(const x of['Your prepay credits are depleted','API key not valid']){r.e('HET={}');r.vao();r.dut({reason:x});assert.equal(r.e('chonMau()'),null)}assert.equal(r.e('__chu'),2)});
+voi('mẫu không nhận mức cắt bớt thì dùng mặc định',{khoa:'',khoaTra:T},async r=>{r.vao();r.mo();r.dut({code:1007,reason:'Invalid argument'});for(let i=0;i<200&&r.ws.length<2;i++)await new Promise(x=>setTimeout(x,3));const s=r.mo();assert.deepEqual(s.contextWindowCompression,{slidingWindow:{}});assert.ok(s.tools.some(t=>t.googleSearch))});
+voi('tính tiền: giảm giá phần nhớ sẵn chỉ cho gemini-live-1',{},r=>{const g=(x,m)=>r.e(`giaToken(${JSON.stringify(x)},'${m}')`);gan(g(u(1000,100),'gemini-4-live'),(3000+1200)/1e6);gan(g(u(1000,100,800),'gemini-4-live'),(3000+1200)/1e6);gan(g(u(1000,100,800),'gemini-live-1'),(200*3+800*.15+1200)/1e6);
+  gan(g({promptTokenCount:1025,promptTokensDetails:[{modality:'TEXT',tokenCount:1000}],thoughtsTokenCount:10},'x'),(750+75+45)/1e6);assert.equal(g({},'x'),0);assert.equal(g({promptTokenCount:'hỏng',responseTokenCount:-5},'x'),0)});
+voi('số báo lại trong một lượt không cộng hai lần, gọi công cụ thì cộng',{khoa:'',khoaTra:T},r=>{r.vao();const n=x=>r.nhan({usageMetadata:x}),t=()=>r.e('daTra()');n(u(1000,50));n(u(1000,100));n(u(1000,100));gan(t(),(3000+1200)/1e6);n(u(1200,10));gan(t(),(3000+1200+3600+120)/1e6);
+  r.nhan({serverContent:{turnComplete:true}});r.nhan({serverContent:{outputTranscription:{text:'Chào'}}});const a=t();n(u(1200,10));gan(t()-a,(3600+120)/1e6)});
+voi('lượt miễn phí chỉ tính thử',{khoaTra:T},r=>{r.vao();r.nhan({usageMetadata:u(1000,100)});assert.equal(r.e('daTra()'),0);assert.ok(r.e('TIEN[homNay()].thu>0'));r.e('veTien()');assert.match(r.els.tien.textContent,/Đã trả: hôm nay \$0\.00/)});
+voi('chạm trần: hết câu thì sang tiết kiệm, ngày đó không dùng nữa, giữ lời đã nói',{khoa:'',khoaTra:T,tran:'0.01'},r=>{r.vao();r.nhan({serverContent:{outputTranscription:{text:'Chào bạn'}}});r.nhan({usageMetadata:u(5000,100)});assert.equal(r.e('__chu'),0);r.nhan({serverContent:{turnComplete:true}});assert.equal(r.e('__chu'),1);assert.deepEqual(r.lay('P.ke'),[['Robot','Chào bạn']]);assert.equal(r.e('chonMau()'),null);
+  r.e("TIEN={'2020-01-01':{tra:9,thu:0}}");assert.ok(r.e('chonMau().tra'));r.e("C.tran='0'");assert.equal(r.e('chonMau()'),null)});
+voi('Google không báo token: vẫn ước để có trần',{khoa:'',khoaTra:T},r=>{r.vao();r.e('P.giayNoi=10;chotLuot(P)');gan(r.e('daTra()'),(250*12+5000*.75)/1e6);r.e('chotLuot(P)');gan(r.e('daTra()'),(250*12+5000*.75)/1e6)});
+voi('sao lưu không kèm khóa trả phí',{khoaTra:T},r=>{assert.doesNotMatch(JSON.stringify(r.lay('taoSaoLuu(false)')),/AIza|khoaTra/);assert.match(JSON.stringify(r.lay('taoSaoLuu(true)')),/TRAPHI/);r.e("nhapSaoLuu({loai:'robot-chatbox',ban:1,cai_dat:{khoaTra:'',tran:'abc'}})");assert.equal(r.e('C.khoaTra'),T);assert.equal(r.e('C.tran'),'0.5')});
