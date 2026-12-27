@@ -128,6 +128,10 @@ small{color:#9aa8bd;font-size:14px;line-height:1.45}
   <label class="o"><input id="tinBat" type="checkbox">Tự đọc mỗi sáng</label>
   <label>Lúc<input id="tinGio" type="time" required></label>
   <div class="h"><button type="button" id="tinThu">Nghe thử bản tin</button></div>
+  <h2>Nhạc</h2>
+  <small>Phát từ máy chủ nhạc trên homelab. Nói "mở nhạc Bảo Yến", "nhỏ lại", "tắt nhạc sau 30 phút". Mở nhạc xong robot nghỉ, muốn nói tiếp thì chạm.</small>
+  <label>Loa thường dùng<select id="loa"></select></label>
+  <label class="o"><input id="loaNho" type="checkbox">Vặn nhỏ nhạc khi nói chuyện với robot</label>
   <h2>Bộ não AI</h2>
   <small>Dùng cho đường tiết kiệm, lần lượt từ trên xuống: hãng trên hết lượt hoặc lỗi thì sang hãng dưới. Lời bạn nói, điều robot nhớ và hình camera được gửi tới hãng đang trả lời.</small>
   <ul id="dsNao"></ul>
@@ -158,7 +162,7 @@ small{color:#9aa8bd;font-size:14px;line-height:1.45}
 </form></div>
 <script>
 'use strict';
-const PHIEN_BAN=2026122709;                        // tăng số này mỗi lần đăng bản mới
+const PHIEN_BAN=2026122710;                        // tăng số này mỗi lần đăng bản mới
 const CAC_MAU=['gemini-4-live','gemini-live-1'];      // dùng lần lượt: hết lượt mẫu này thì sang mẫu kia
 const MAU_CHU=['gemini-3.5-flash-lite','gemini-3.1-flash-lite'];   // đường tiết kiệm: máy tự nghe, tự đọc
 let HET={};try{HET=JSON.parse(localStorage.getItem('chatbox-het')||'{}')}catch(e){}
@@ -167,7 +171,7 @@ const DIA_CHI='wss://generativelanguage.googleapis.com/ws/google.ai.generativela
 const DEM=.3;                    // giây âm thanh để dành trước khi phát, chống đứt tiếng
 const IM_LANG=90000;             // không ai nói gì thì tự nghỉ, để đỡ tốn lượt dùng
 const $=i=>document.getElementById(i);
-const MAC={khoa:'',ten:'Bống',goi:'bạn',xung:'mình',tinh:'Vui vẻ, thân thiện, hơi hài hước, trả lời ngắn gọn.',giong:'Kore',tim:true,ngat:false,sang:true,noi:'hcm',vai:'chinh',duong:'tudong',tinBat:true,tinGio:'06:15'};
+const MAC={khoa:'',ten:'Bống',goi:'bạn',xung:'mình',tinh:'Vui vẻ, thân thiện, hơi hài hước, trả lời ngắn gọn.',giong:'Kore',tim:true,ngat:false,sang:true,noi:'hcm',vai:'chinh',duong:'tudong',tinBat:true,tinGio:'06:15',loa:'',loaNho:true};
 const GIONG={Kore:'Kore',Puck:'Puck',Charon:'Charon',Aoede:'Aoede',Fenrir:'Fenrir',Zephyr:'Zephyr'};
 let C={...MAC};try{C={...MAC,...JSON.parse(localStorage.getItem('chatbox')||'{}')}}catch(e){}
 const VAI={
@@ -214,7 +218,7 @@ function huongDan(){
   `Đây là trò chuyện bằng giọng nói: thường trả lời 1 đến 3 câu, không đọc ký hiệu, không liệt kê dài; ai muốn nghe kỹ hơn thì nói thêm. `+
   `Bạn có khuôn mặt trên màn hình, biết lắc đầu, gật đầu, nháy mắt, thả tim, ngượng, vui, buồn. Được bảo làm thì màn hình tự làm, bạn chỉ đáp một câu ngắn, đừng nói là không làm được. `+
   `Không biết thì nói không biết. Bây giờ là ${nay}, giờ Việt Nam.${amHomNay()}\n`+
-  `Công cụ: hỏi thời tiết thì gọi thoi_tiet, hỏi chứng khoán thì gọi chung_khoan, hỏi tin tức hay bản tin thì gọi tin_tuc rồi kể vài tin chính, không tự đoán số liệu và không khuyên mua bán. `+
+  `Công cụ: hỏi thời tiết thì gọi thoi_tiet, hỏi chứng khoán thì gọi chung_khoan, hỏi tin tức hay bản tin thì gọi tin_tuc rồi kể vài tin chính, không tự đoán số liệu và không khuyên mua bán. Mở nhạc, chỉnh nhạc thì gọi loa, trong kho không có thì nói thẳng, đừng tự hát thay. `+
   `Muốn hẹn giờ hay nhắc việc thì phải gọi hen_gio hoặc nhac_luc, chỉ báo đã đặt sau khi công cụ trả lời thành công. Muốn nhắc lặp lại mà người dùng chưa nói giờ thì hỏi giờ trước. `+
   `Người dùng dặn nhớ điều gì, hoặc kể điều lâu dài về bản thân, thì gọi ghi_nho; không ghi mật khẩu, số thẻ, giấy tờ. `+
   `Muốn bạn nhìn đồ vật thì gọi mo_camera. Muốn đổi nhân vật thì gọi doi_nhan_vat. Người dùng chào tạm biệt thì chào lại rồi gọi ket_thuc.\n`+
@@ -237,6 +241,11 @@ const CONG_CU=[
   ham('thoi_tiet','Thời tiết hiện tại, hôm nay và ngày mai',{noi:chu_('Tên thành phố, bỏ trống là nơi ở của người dùng')}),
   ham('tin_tuc','Tin chính trong ngày từ báo Việt Nam, kèm tóm tắt. Nếu robot vừa đọc bản tin thì đây đúng là các tin đó, theo thứ tự đã đọc'),
   ham('chung_khoan','Các chỉ số chứng khoán Việt Nam, Mỹ, Hồng Kông, Trung Quốc'),
+  ham('loa','Điều khiển nhạc phát ra loa trong nhà từ kho nhạc riêng: chủ yếu là nhạc cổ điển và một ít nhạc Việt',{
+    lenh:{type:'STRING',enum:['phat','tam_dung','tiep_tuc','bai_sau','bai_truoc','am_luong','dang_phat','hen_tat'],description:'phat: mở nhạc; am_luong: chỉnh to nhỏ; hen_tat: tự tắt sau một lúc; dang_phat: hỏi bài đang phát'},
+    tim:chu_('Cho phat: tên bài, album, nghệ sĩ hoặc thể loại. Tên nước ngoài viết đúng chính tả gốc, giao hưởng là Symphony No., ví dụ "Beethoven Symphony No. 9". Bỏ trống là phát ngẫu nhiên'),
+    loai:{type:'STRING',enum:['bai','album','nghe_si','the_loai'],description:'Chỉ điền khi người dùng nói rõ'},loa:chu_('Tên loa, chỉ khi người dùng nói rõ'),
+    muc:{type:'INTEGER',description:'Âm lượng 0 đến 100'},thay_doi:{type:'INTEGER',description:'Tăng giảm âm lượng, ví dụ 10 hoặc -10'},phut:{type:'INTEGER',description:'Cho hen_tat: số phút, 0 là bỏ hẹn'}},['lenh']),
   ham('mo_camera','Mở camera để nhìn thứ người dùng đưa ra'),
   ham('tat_camera','Tắt camera'),
   ham('doi_nhan_vat','Đổi nhân vật',{nhan_vat:{type:'STRING',enum:Object.keys(VAI),description:Object.entries(VAI).map(([k,v])=>k+' = '+v.ten).join(', ')}},['nhan_vat']),
@@ -358,7 +367,9 @@ const gioChu=g=>{const[h,m]=g.split(':').map(Number);return h+' giờ'+(m?' '+m:
 const lauNoi=s=>{s=Math.round(s);const h=Math.floor(s/3600),m=Math.floor(s%3600/60),g=s%60;return[h&&h+' tiếng',m&&m+' phút',g&&g+' giây'].filter(Boolean).join(' ')};
 const THEM_VIEC=/(?:^|\s)(?:và|rồi|với|còn|thêm|xong|kể|hỏi|xem|thời tiết|mấy giờ|bao nhiêu|là gì|vì sao|tại sao|thế nào)(?=[\s,.?!]|$)/iu;
 function xacNhan(cau,ds,kq){                        // chỉ đặt nhắc thì tự báo luôn, khỏi hỏi AI lượt nữa; câu còn ý khác thì để AI trả lời
-  if((VAI[C.vai]||{}).ma||THEM_VIEC.test(cau)||!ds.every((f,i)=>(f.name==='hen_gio'||f.name==='nhac_luc')&&kq[i].functionResponse.response.da_dat))return'';
+  if((VAI[C.vai]||{}).ma)return'';
+  if(ds.length===1&&ds[0].name==='loa')return/(?:^|\s)(?:mấy giờ|thời tiết|là gì|vì sao|tại sao|thế nào|nhắc)(?=[\s,.?!]|$)/iu.test(cau)?'':loaNoi(ds[0].args||{},kq[0].functionResponse.response);
+  if(THEM_VIEC.test(cau)||!ds.every((f,i)=>(f.name==='hen_gio'||f.name==='nhac_luc')&&kq[i].functionResponse.response.da_dat))return'';
   return'Rồi nhé. '+ds.map((f,i)=>{const a=f.args,x=NHAC.find(y=>y.id===kq[i].functionResponse.response.id);if(x&&x.lap){const k=lapNoi(x.lap);return`${k[0].toUpperCase()+k.slice(1)}, lúc ${gioChu(x.lap.gio)}, ${C.xung} sẽ nhắc ${C.goi}: ${x.nd.trim().replace(/[.!?…]+$/,'')}.${x.lap.k==='ngay'?'':` Lần tới là ${gioNoi(x.t)}.`}`}
     return(f.name==='hen_gio'?lauNoi(Number(a.giay))+' nữa':'Lúc '+gioNoi(x?x.t:new Date(a.thoi_diem).getTime()))+` ${C.xung} sẽ nhắc ${C.goi}: ${String(a.noi_dung||'hết giờ').trim().replace(/[.!?…]+$/,'')}.`}).join(' ');
 }
@@ -371,13 +382,44 @@ let sauBao=null;                 // việc làm khi chạm vào tấm báo, thay
 function reoChuong(x){
   sauBao=null;$('baoDuoi').textContent='Chạm để tắt';
   if(P)dung('','có nhắc việc');
+  nhacNho(true);
   $('baoGio').textContent=(Date.now()-x.t>120000?'Đã lỡ lúc ':'')+luc(x.t);$('baoChu').textContent=ndNhac(x);$('bao').hidden=false;ghi('nhắc việc');
   let n=0;const k=()=>{tieng();if(navigator.vibrate)navigator.vibrate([300,150,300]);if(n%4===1&&window.speechSynthesis){const u=new SpeechSynthesisUtterance(C.goi+' ơi, '+ndNhac(x));u.lang='vi-VN';speechSynthesis.speak(u)}if(++n>30){clearInterval(reo)}};
   k();reo=setInterval(k,4000);
 }
 let dangReo=null;
-$('bao').onclick=()=>{xongNhac(dangReo);dangReo=null;luuNhac();dongHo();clearInterval(reo);if(window.speechSynthesis)speechSynthesis.cancel();if(navigator.vibrate)navigator.vibrate(0);$('bao').hidden=true;const f=sauBao;sauBao=null;if(f)f()};
+$('bao').onclick=()=>{nhacNho(false);xongNhac(dangReo);dangReo=null;luuNhac();dongHo();clearInterval(reo);if(window.speechSynthesis)speechSynthesis.cancel();if(navigator.vibrate)navigator.vibrate(0);$('bao').hidden=true;const f=sauBao;sauBao=null;if(f)f()};
 setInterval(()=>{if(NHAC.length&&NHAC[0].t<=Date.now()&&($('bao').hidden||sauBao)){dangReo=NHAC[0];reoChuong(dangReo)}},1000);   // chạm tắt mới bỏ khỏi danh sách: tải lại trang giữa chừng vẫn reo tiếp
+
+// ---------- nhạc trong nhà, qua cổng robot-cong ----------
+async function goiLoa(d){
+  const n=nha();if(!n)return{loi:'Chưa nối với homelab nên chưa mở nhạc được'};
+  let r;try{r=await goiNha(n,'/loa',{...d,loa:d.loa||C.loa})}catch(e){return{loi:'Homelab không trả lời'}}
+  if(r.status===404)return{loi:'Cổng homelab chưa có phần nhạc, cần cập nhật'};
+  return r.ok?await r.json():{loi:'Homelab báo lỗi '+r.status}}
+async function dungLoa(p,a){                        // công cụ loa
+  const d={lenh:a.lenh};for(const k of['tim','loai','loa'])if(a[k])d[k]=String(a[k]).slice(0,200);for(const k of['muc','thay_doi','phut'])if(a[k]!==undefined&&a[k]!==null&&a[k]!=='')d[k]=Number(a[k]);
+  const k=await goiLoa(d);if(k.loi)return k;
+  CAT('chatbox-loa-luc',Date.now());
+  if(a.lenh==='phat'||a.lenh==='tiep_tuc'){p.vi='mở nhạc';p.ketThuc=true;if(!p.chu)setTimeout(()=>{if(P===p&&!p.nguon.size)dung('','mở nhạc')},8000)}   // nhạc đang phát mà còn nghe thì robot sẽ tưởng lời bài hát là người nói
+  return k}
+let daNho=false,hangLoa=Promise.resolve();
+function nhacNho(nho){                              // vặn nhỏ nhạc khi robot nghe, nói hoặc reo chuông; cổng tự trả lại nếu robot quên
+  if(nho?!(C.loaNho&&nha()&&Date.now()-LAY('chatbox-loa-luc',0)<432e5):!daNho)return;
+  daNho=nho;hangLoa=hangLoa.then(()=>goiLoa({lenh:nho?'vat_nho':'tra_lai'}))}
+setInterval(()=>{if(daNho)nhacNho(true)},60000);
+function loaNoi(a,k){                               // câu trả lời ngay cho lệnh nhạc đơn giản, khỏi hỏi AI lượt nữa; '' là để AI nói
+  if(k.loi)return'';
+  switch(a.lenh){
+    case'phat':return k.da_mo?`Mở ${deDoc(k.da_mo)} ở loa ${k.loa} nhé.`:'Phát tiếp nhé.';
+    case'tam_dung':return'Dừng nhạc rồi nhé.';case'tiep_tuc':return'Phát tiếp nhé.';
+    case'am_luong':return`Âm lượng ${k.am_luong} phần trăm.`;
+    case'bai_sau':case'bai_truoc':return k.bai?`Đang phát ${deDoc(k.bai)}.`:'';
+    case'hen_tat':return k.tat_sau_phut?`Nhạc sẽ tự tắt sau ${k.tat_sau_phut} phút.`:'';
+  }return''}
+function veLoa(){                                   // danh sách loa lấy từ homelab, chưa có thì vẫn giữ tên đã chọn
+  const u=$('loa'),ve=ds=>{const v=u.value||C.loa;u.replaceChildren(new Option('Tự chọn',''),...[...new Set([...ds,...(C.loa?[C.loa]:[])])].map(x=>new Option(x,x)));u.value=v};ve([]);
+  const n=nha();if(n)fetch(n.dc+'/loa',{headers:{Authorization:'Bearer '+n.khoa},referrerPolicy:'no-referrer',cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{if(j&&Array.isArray(j.loa))ve(j.loa.map(String))}).catch(()=>{})}
 
 // ---------- bản tin sáng ----------
 const nha=()=>coi()||NAO.find(n=>n.loai==='openai'&&!Object.values(HANG).some(h=>h[1]===n.dc));   // cổng robot-cong: địa chỉ tự nhập
@@ -390,7 +432,7 @@ async function layTin(moi){
     const ds=((await r.json()).tin||[]).filter(x=>x&&typeof x.tua==='string').slice(0,10);if(!ds.length)throw Error('không có tin');
     tinCu={t:Date.now(),ds};CAT('chatbox-tin',tinCu);return ds}finally{clearTimeout(h)}
 }
-const deDoc=x=>x.replace(/\b(?:TP\.? ?HCM|TPHCM)\b/g,'Thành phố Hồ Chí Minh').replace(/\bTP\.? ?(?=\p{Lu})/gu,'Thành phố ').replace(/(\d+)\s*°\s*C?/g,'$1 độ').replace(/[.!?…]+(?=\s)/g,',').replace(/[\s.…]+$/,'');
+const deDoc=x=>x.replace(/\bNos?\. ?(?=\d)/g,'số ').replace(/\bOp\. ?(?=\d)/g,'opus ').replace(/\b(?:TP\.? ?HCM|TPHCM)\b/g,'Thành phố Hồ Chí Minh').replace(/\bTP\.? ?(?=\p{Lu})/gu,'Thành phố ').replace(/(\d+)\s*°\s*C?/g,'$1 độ').replace(/[.!?…]+(?=\s)/g,',').replace(/[\s.…]+$/,'');
 function loiBanTin(w,ds){
   const d=new Date(),g=d.getHours(),o=[`Chào buổi ${g<11?'sáng':g<14?'trưa':g<18?'chiều':'tối'}, ${C.goi}!`,`Hôm nay là ${d.toLocaleDateString('vi-VN',{weekday:'long'})}, ngày ${d.getDate()} tháng ${d.getMonth()+1}.`];
   for(const[i,k]of[[0,'Hôm nay'],[1,'Ngày mai']]){const a=amLich(tuNgay(soNgay(d)+i));if(a&&(a.d===1||a.d===15))o.push(a.d===1&&a.m===1&&!a.nhuan?k+' là mùng một Tết.':`${k} là ${amNoi(a)} âm lịch.`)}
@@ -409,7 +451,7 @@ async function docBanTin(){
     const[w,ds]=await Promise.all([thoiTiet('').catch(()=>null),layTin(true).catch(e=>{ghi('không lấy được tin: '+(e.message||e));return null})]);
     if(P||!$('bao').hidden)return;                  // người dùng đã bắt đầu nói chuyện, hoặc chuông nhắc đang reo
     clearTimeout(hen);const p=P={chu:true,san:true,nguon:new Set(),lich:[],cu:Date.now(),phu:'',xongLuot:true,ketThuc:true,vi:'hết bản tin',ws:{readyState:1,close(){},send(){}}};
-    p.sau=()=>{if(p.biChan)moiNghe()};giuSang();
+    p.sau=()=>{if(p.biChan)moiNghe()};giuSang();nhacNho(true);
     const d=p.doc=taoDoc(p);d.phat(loiBanTin(w,ds));d.het();
   }finally{dangTin=false}
 }
@@ -471,6 +513,7 @@ async function chay(p,ten,a){
     case'quen':{const q=String(a.cum_tu||'').trim().toLowerCase(),n=NHO.length;if(!q)return{loi:'Trống'};NHO=NHO.filter(x=>!x.toLowerCase().includes(q));CAT('chatbox-nho',NHO);return{da_quen:n-NHO.length}}
     case'thoi_tiet':return thoiTiet(a.noi);
     case'tin_tuc':return{tin:await layTin()};
+    case'loa':return dungLoa(p,a);
     case'chung_khoan':return chungKhoan();
     case'mo_camera':return moCam();
     case'tat_camera':tatCam();return{ket_qua:'Đã tắt'};
@@ -534,7 +577,7 @@ async function batDau(){
     else don(p);
     return;
   }
-  giuSang();
+  giuSang();nhacNho(true);
   noiMang(p);theoDoi(p);
 }
 // ---------- đường tiết kiệm: Chrome nghe, các bộ não AI trả lời bằng chữ, máy đọc ----------
@@ -543,7 +586,7 @@ function batDauChu(){
   if(!(window.SpeechRecognition||window.webkitSpeechRecognition))return dung('Trình duyệt này không tự nghe được. '+(C.khoa?HET_LUOT:''));
   const p=P={chu:true,san:true,nguon:new Set(),lich:[],trong:0,loiNghe:0,cu:Date.now(),phu:'',xongLuot:true,
     ws:{readyState:1,close(){},send(t){const v=JSON.parse(t).realtimeInput.video;if(v)p.hinh=v}}};
-  if(!AM)AM=new AudioContext();AM.resume();giuSang();ghi('đường tiết kiệm');
+  if(!AM)AM=new AudioContext();AM.resume();giuSang();nhacNho(true);ghi('đường tiết kiệm');
   trangThai('noi_mang');setTimeout(()=>nghe(p),300);
 }
 function nghe(p){
@@ -830,7 +873,7 @@ function don(p){
   for(const c of [p.ra,p.vao])if(c&&c.state!=='closed')c.close();
 }
 function dung(loi,vi){
-  const p=P;P=null;if(p)don(p);
+  const p=P;P=null;if(p){don(p);nhacNho(false)}
   tatCam();giuSang();delete document.body.dataset.m;
   clearTimeout(hen);$('mieng').style.transform='';
   if(p)ghi(loi?'dừng: '+loi:'nghỉ ('+(vi||'?')+')');
@@ -929,7 +972,7 @@ $('slTep').onchange=async()=>{const t=$('slTep').files[0];$('slTep').value='';if
   try{nhapSaoLuu(JSON.parse(await t.text()));moCai();$('slBao').textContent='Đã lấy lại từ tệp.'}
   catch(e){$('slBao').textContent=e.name==='SyntaxError'?'Tệp bị hỏng, không đọc được.':e.message}};
 
-function moCai(){if(P)dung('','mở cài đặt');for(const k in MAC)if(typeof MAC[k]==='boolean')$(k).checked=C[k];else $(k).value=C[k];veDS();dongSua();veNao();$('slBao').textContent='';$('slKhoa').checked=false;$('nk').textContent='Bản '+PHIEN_BAN+'\n'+NK.slice().reverse().join('\n')||'Chưa có gì';$('cai').hidden=false}
+function moCai(){if(P)dung('','mở cài đặt');veLoa();for(const k in MAC)if(typeof MAC[k]==='boolean')$(k).checked=C[k];else $(k).value=C[k];veDS();dongSua();veNao();$('slBao').textContent='';$('slKhoa').checked=false;$('nk').textContent='Bản '+PHIEN_BAN+'\n'+NK.slice().reverse().join('\n')||'Chưa có gì';$('cai').hidden=false}
 $('mat').onclick=()=>{
   if(!P){clearTimeout(hen);batDau()}
   else if(document.body.dataset.s==='noi'){ghi('chạm để ngừng câu');const p=P,x=p.xongLuot;p.boQua=!x;catLoi(p);p.xongLuot=x}   // chỉ ngừng câu đang nói
