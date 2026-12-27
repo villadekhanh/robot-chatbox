@@ -6,7 +6,9 @@
 <meta name="theme-color" content="#0b0f1a">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="referrer" content="no-referrer">
-<title>Chatbox</title>
+<title>Robot</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
 <style>
 :root{--mau:#5ce1ff}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -38,8 +40,10 @@ h1{font-size:26px;margin:0}
 label{display:flex;flex-direction:column;gap:6px;font-size:16px;color:#c7d2e2}
 input,textarea,select{font:inherit;font-size:18px;color:#eef3fa;background:#182033;border:1px solid #34405a;border-radius:12px;padding:13px;width:100%}
 textarea{min-height:110px;resize:vertical}
+details{color:#9aa8bd;font-size:15px}pre{white-space:pre-wrap;font-size:13px;line-height:1.5}
 small{color:#9aa8bd;font-size:14px;line-height:1.45}
 .o{flex-direction:row;align-items:center;gap:12px}.o input{width:24px;height:24px;flex:none}
+#caiDat{font:inherit;font-size:18px;font-weight:600;padding:15px;border:0;border-radius:12px;background:#7df0a8;color:#07202a}
 .h{display:flex;gap:12px}
 .h button{flex:1;font:inherit;font-size:18px;font-weight:600;padding:15px;border:0;border-radius:12px;background:#5ce1ff;color:#07202a}
 .h button[type=button]{background:#263149;color:#eef3fa}
@@ -67,18 +71,22 @@ small{color:#9aa8bd;font-size:14px;line-height:1.45}
   <label class="o"><input id="tim" type="checkbox">Cho phép tìm Google khi cần tin mới</label>
   <label class="o"><input id="ngat" type="checkbox">Cho phép ngắt lời khi robot đang nói (có thể tự nghe nhầm tiếng mình)</label>
   <div class="h"><button type="button" id="dong">Đóng</button><button>Lưu</button></div>
+  <button type="button" id="caiDat" hidden>Cài ra màn hình chính</button>
+  <details><summary>Nhật ký lỗi</summary><pre id="nk"></pre></details>
 </form></div>
 <script>
 'use strict';
 const MAU='gemini-live-1', DIA_CHI='wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent';
 const DEM=.3;                    // giây âm thanh để dành trước khi phát, chống đứt tiếng
-const IM_LANG=45000;             // không ai nói gì thì tự nghỉ, để đỡ tốn lượt dùng
+const IM_LANG=90000;             // không ai nói gì thì tự nghỉ, để đỡ tốn lượt dùng
 const $=i=>document.getElementById(i);
 const MAC={khoa:'',ten:'Bống',goi:'bạn',xung:'mình',tinh:'Vui vẻ, thân thiện, hơi hài hước, trả lời ngắn gọn.',giong:'Kore',tim:true,ngat:false};
 const GIONG={Kore:'Kore',Puck:'Puck',Charon:'Charon',Aoede:'Aoede',Fenrir:'Fenrir',Zephyr:'Zephyr'};
 let C={...MAC};try{C={...MAC,...JSON.parse(localStorage.getItem('chatbox')||'{}')}}catch(e){}
 for(const g in GIONG)$('giong').add(new Option(GIONG[g],g));
 
+let NK=[];try{NK=JSON.parse(localStorage.getItem('chatbox-nk')||'[]')}catch(e){}
+const ghi=t=>{NK.push(new Date().toLocaleTimeString('vi-VN')+' '+String(t).replace(/AIza[\w-]+|key=[^&\s]+/g,'***'));NK=NK.slice(-40);try{localStorage.setItem('chatbox-nk',JSON.stringify(NK))}catch(e){}};
 let P=null;                      // phiên đang chạy
 let khoaMan=null,hen;
 const trangThai=s=>{document.body.dataset.s=s};
@@ -110,7 +118,7 @@ async function batDau(){
   trangThai('noi_mang');noi('Đang kết nối…');
   try{
     p.ra=new AudioContext({sampleRate:24000,latencyHint:'playback'});p.vao=new AudioContext({sampleRate:16000});
-    p.ra.resume();p.vao.resume();
+    for(const c of [p.ra,p.vao]){c.resume();c.onstatechange=()=>{if(P===p&&c.state!=='running'&&c.state!=='closed'){ghi('âm thanh '+c.state);c.resume()}}}
     p.do=p.ra.createAnalyser();p.do.fftSize=512;p.do.connect(p.ra.destination);
     p.mic=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
     if(P!==p){don(p);return}
@@ -140,20 +148,21 @@ function noiMang(p){
   };
   ws.onclose=e=>{
     if(P!==p||p.ws!==ws)return;
+    ghi('mất kết nối '+e.code+' '+(e.reason||''));
     const l=(e.reason||'').toLowerCase();
     if(/api key|api_key|unauthenticated|permission/.test(l))return dung('Khóa API không đúng hoặc chưa được phép. Mở Cài đặt để nhập lại.');
     if(/quota|exhausted|rate|billing/.test(l))return dung('Đã hết lượt miễn phí lúc này. Hãy thử lại sau.');
-    if(++p.lanLoi>2)return dung(navigator.onLine?'Mất kết nối với Gemini. Chạm để thử lại.':'Máy đang mất mạng Wi-Fi.');
+    if(++p.lanLoi>4)return dung(navigator.onLine?'Mất kết nối với Gemini. Chạm để thử lại.':'Máy đang mất mạng Wi-Fi.');
     if(!p.san&&p.tim)p.tim=false;      // có thể tài khoản không dùng được tìm kiếm
     setTimeout(()=>{if(P===p)noiMang(p)},700*p.lanLoi);
   };
 }
 function nhan(p,j){
-  if(j.setupComplete){p.san=true;p.cu=Date.now();trangThai('nghe');noi(C.ten+' đang nghe…');return}
+  if(j.setupComplete){p.san=true;p.cu=Date.now();ghi('đã kết nối');trangThai('nghe');noi(C.ten+' đang nghe…');return}
   if(j.sessionResumptionUpdate&&j.sessionResumptionUpdate.resumable)p.tiep=j.sessionResumptionUpdate.newHandle;
-  if(j.goAway){const cu=p.ws;noiMang(p);cu.close(1000);return}
+  if(j.goAway){ghi('Google yêu cầu nối lại');const cu=p.ws;noiMang(p);cu.close(1000);return}
   const s=j.serverContent;if(!s)return;
-  if(s.interrupted)catLoi(p);
+  if(s.interrupted){ghi('bị ngắt lời');catLoi(p)}
   if(s.inputTranscription&&s.inputTranscription.text){p.cu=Date.now();p.lanLoi=0;if(!p.nguon.size)trangThai('nghi')}
   if(s.outputTranscription&&s.outputTranscription.text){
     if(p.xongLuot){p.phu='';p.xongLuot=false}
@@ -169,7 +178,7 @@ function phat(p,d){
   const q=p.ra.createBufferSource();q.buffer=b;q.connect(p.do);
   const gio=p.ra.currentTime;
   if(p.gio<gio+.01){                               // bắt đầu câu mới, hoặc vừa bị hụt giữa câu
-    if(p.dangNoi){p.hut++;p.dem=Math.min(1,p.dem+.2)}
+    if(p.dangNoi){p.hut++;ghi('hụt tiếng');p.dem=Math.min(1,p.dem+.2)}
     p.gio=gio+p.dem;
   }
   p.dangNoi=true;q.start(p.gio);p.gio+=b.duration;
@@ -198,10 +207,11 @@ function dung(loi){
   const p=P;P=null;if(p)don(p);
   if(khoaMan){khoaMan.release().catch(()=>{});khoaMan=null}
   clearTimeout(hen);$('mieng').style.transform='';
+  if(p)ghi(loi?'dừng: '+loi:'nghỉ');
   if(loi){trangThai('loi');noi(loi);hen=setTimeout(()=>{if(!P)nghi()},12000)}else nghi();
 }
 function nghi(){trangThai('ngu');noi(C.khoa?'Chạm vào mặt để nói chuyện với '+C.ten:'Chạm để cài đặt lần đầu')}
-function moCai(){if(P)dung();for(const k in MAC)if(typeof MAC[k]==='boolean')$(k).checked=C[k];else $(k).value=C[k];$('cai').hidden=false}
+function moCai(){if(P)dung();for(const k in MAC)if(typeof MAC[k]==='boolean')$(k).checked=C[k];else $(k).value=C[k];$('nk').textContent=NK.slice().reverse().join('\n')||'Chưa có gì';$('cai').hidden=false}
 $('mat').onclick=()=>P?dung():(clearTimeout(hen),batDau());
 $('mat').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('mat').click()}};
 $('nut').onclick=moCai;$('dong').onclick=()=>{$('cai').hidden=true;nghi()};
@@ -209,6 +219,8 @@ $('f').onsubmit=e=>{e.preventDefault();
   for(const k in MAC)C[k]=typeof MAC[k]==='boolean'?$(k).checked:$(k).value.trim()||MAC[k];
   localStorage.setItem('chatbox',JSON.stringify(C));$('cai').hidden=true;nghi()};
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&P)dung()});
+let moi=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();moi=e;$('caiDat').hidden=false});
+$('caiDat').onclick=async()=>{if(!moi)return;moi.prompt();await moi.userChoice;moi=null;$('caiDat').hidden=true};
 (function chop(){setTimeout(()=>{$('mats').classList.add('chop');setTimeout(()=>$('mats').classList.remove('chop'),130);chop()},2200+Math.random()*3800)})();
 nghi();
 </script>
