@@ -111,7 +111,7 @@ small{color:#9aa8bd;font-size:14px;line-height:1.45}
 </form></div>
 <script>
 'use strict';
-const PHIEN_BAN=2026122702;                        // tăng số này mỗi lần đăng bản mới
+const PHIEN_BAN=2026122703;                        // tăng số này mỗi lần đăng bản mới
 const CAC_MAU=['gemini-4-live','gemini-live-1'];      // dùng lần lượt: hết lượt mẫu này thì sang mẫu kia
 const HET={};const chonMau=()=>CAC_MAU.find(m=>!(HET[m]>Date.now()));
 const DIA_CHI='wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent';
@@ -334,6 +334,7 @@ function noiMang(p){
     ghi('mất kết nối '+e.code+' '+(e.reason||''));
     const l=(e.reason||'').toLowerCase();
     if(/api key|api_key|unauthenticated|permission/.test(l))return dung('Khóa API không đúng hoặc chưa được phép. Mở Cài đặt để nhập lại.');
+    if(/prepay|depleted|payment required/.test(l))return dung('Khóa trả phí này đang hết tiền trả trước. Nạp trong AI Studio, hoặc đổi lại khóa miễn phí trong Cài đặt.');
     if(/quota|exhausted|rate.?limit|too many|billing|not found|not supported for/.test(l)){
       if(coTim){HET[m+'+tim']=Date.now()+3600000;ghi('tìm Google hết lượt, nối lại không kèm tìm kiếm');catLoi(p);p.boQua=false;p.tiep=null;trangThai('noi_mang');return noiMang(p)}
       HET[m]=Date.now()+3600000;                     // một giờ sau mới thử lại mẫu này
