@@ -47,6 +47,10 @@ body[data-s=noi]{--mau:#7df0a8}
 body[data-s=noi] .m{transform:scaleY(.88)}
 body[data-s=loi]{--mau:#ff8f7d}
 body[data-s=loi] .m{transform:scaleY(.4)}
+#mat.lac{animation:lac 1.3s ease-in-out}
+#mat.gat{animation:gat 1.1s ease-in-out}
+@keyframes lac{0%,100%{transform:none}15%,55%{transform:perspective(100vmin) translateX(-9vmin) rotateY(-16deg)}35%,75%{transform:perspective(100vmin) translateX(9vmin) rotateY(16deg)}}
+@keyframes gat{0%,100%{transform:none}20%,60%{transform:perspective(100vmin) translateY(8vmin) rotateX(-14deg)}40%,80%{transform:perspective(100vmin) translateY(-3vmin) rotateX(6deg)}}
 @keyframes nhin{0%,100%{transform:translate(-3vmin,-4vmin)}50%{transform:translate(3vmin,-4vmin)}}
 #chu{position:fixed;left:6vw;right:6vw;bottom:max(5vh,env(safe-area-inset-bottom));text-align:center;font-size:clamp(18px,4.6vmin,34px);line-height:1.4;color:#c7d2e2;pointer-events:none;max-height:26vh;display:flex;flex-direction:column;justify-content:flex-end;overflow:hidden;text-wrap:pretty}
 #nut{position:fixed;top:max(14px,env(safe-area-inset-top));right:14px;width:52px;height:52px;border:0;border-radius:50%;background:#ffffff12;color:#c7d2e2;display:grid;place-items:center}
@@ -77,7 +81,7 @@ small{color:#9aa8bd;font-size:14px;line-height:1.45}
 .h button{flex:1;font:inherit;font-size:18px;font-weight:600;padding:15px;border:0;border-radius:12px;background:#5ce1ff;color:#07202a}
 .h button[type=button]{background:#263149;color:#eef3fa}
 :focus-visible{outline:3px solid #fff;outline-offset:2px}
-@media (prefers-reduced-motion:reduce){.m,.mats{animation:none!important;transition:none!important}}
+@media (prefers-reduced-motion:reduce){.m,.mats,#mat{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body data-s="ngu">
@@ -135,7 +139,7 @@ small{color:#9aa8bd;font-size:14px;line-height:1.45}
 </form></div>
 <script>
 'use strict';
-const PHIEN_BAN=2026122705;                        // tăng số này mỗi lần đăng bản mới
+const PHIEN_BAN=2026122706;                        // tăng số này mỗi lần đăng bản mới
 const CAC_MAU=['gemini-4-live','gemini-live-1'];      // dùng lần lượt: hết lượt mẫu này thì sang mẫu kia
 const MAU_CHU=['gemini-3.5-flash-lite','gemini-3.1-flash-lite'];   // đường tiết kiệm: máy tự nghe, tự đọc
 let HET={};try{HET=JSON.parse(localStorage.getItem('chatbox-het')||'{}')}catch(e){}
@@ -187,6 +191,7 @@ function huongDan(){
   return `Bạn là ${C.ten}, robot trò chuyện trong nhà. ${v.ma?'':'Luôn nói tiếng Việt tự nhiên, trừ khi được yêu cầu dùng ngôn ngữ khác. '}`+
   `Khi nói tiếng Việt, tự xưng là "${C.xung}" và gọi người đối diện là "${C.goi}". Tính cách: ${C.tinh} ${v.vai||''} `+
   `Đây là trò chuyện bằng giọng nói: thường trả lời 1 đến 3 câu, không đọc ký hiệu, không liệt kê dài; ai muốn nghe kỹ hơn thì nói thêm. `+
+  `Bạn có khuôn mặt trên màn hình, biết lắc đầu và gật đầu. Được bảo làm thì màn hình tự làm, bạn chỉ đáp một câu ngắn, đừng nói là không làm được. `+
   `Không biết thì nói không biết. Bây giờ là ${nay}, giờ Việt Nam.\n`+
   `Công cụ: hỏi thời tiết thì gọi thoi_tiet, hỏi chứng khoán thì gọi chung_khoan, không tự đoán số liệu và không khuyên mua bán. `+
   `Muốn hẹn giờ hay nhắc việc thì phải gọi hen_gio hoặc nhac_luc, chỉ báo đã đặt sau khi công cụ trả lời thành công. `+
@@ -330,6 +335,15 @@ async function goiCongCu(p,ds){
 
 // ---------- nét mặt theo lời nói ----------
 const MAT=[['buon',/buồn|tiếc quá|xin lỗi|chia buồn|thương quá/i],['ngac',/\bwow\b|ồ[,! ]|ôi|bất ngờ|ngạc nhiên|thật sao|không ngờ|amazing/i],['buonngu',/ngủ ngon|buồn ngủ|mệt rồi|đi ngủ/i],['vui',/haha|hihi|hehe|tuyệt|vui|chúc mừng|giỏi|thích|cười|great|good job/i]];
+// ---------- lắc đầu, gật đầu ----------
+const HET_TU='(?=[,.!?…]|\\s+(?!khí|gian|quân|những|chỉ)\\p{L}+[\\s,.!?…])',DAU='^[^\\p{L}]*(?:(?:dạ|à|ồ|ừm)[\\s,.!]+)?';
+const LAC=new RegExp(DAU+'(?:không|chưa|đừng|no|nope)'+HET_TU,'iu'),GAT=new RegExp(DAU+'(?:đúng|vâng|ừ|dạ|có chứ|được|đồng ý|chính xác|yes|ok|okay)'+HET_TU,'iu');
+const BAO=/(đừng\s+)?(lắc|gật)(?:\s+(?:cái|cả))?\s+đầu/iu;       // được bảo làm, hoặc robot nói là đang làm
+function dongTac(t){const b=BAO.exec(t);return b?(b[1]?'':/lắc/i.test(b[2])?'lac':'gat'):LAC.test(t)?'lac':GAT.test(t)?'gat':''}
+let henDau,dauXong=0;
+function lacGat(k){                                 // trả về true nếu đã làm; vừa làm xong thì thôi, kẻo lắc mãi
+  if(!k||Date.now()<dauXong)return false;
+  dauXong=Date.now()+3500;const m=$('mat').classList;m.remove('lac','gat');m.add(k);clearTimeout(henDau);henDau=setTimeout(()=>m.remove('lac','gat'),1400);return true}
 let henMat;function netMat(t){let tot=null,o=-1;const d=t.slice(-70);for(const[k,re]of MAT){const i=d.search(re);if(i>o){o=i;tot=k}}if(tot==='buon'&&/buồn ngủ|buồn cười/i.test(d))tot=/buồn cười/i.test(d)?'vui':'buonngu';if(tot){document.body.dataset.m=tot;clearTimeout(henMat);henMat=setTimeout(()=>delete document.body.dataset.m,5000)}}
 
 const sang64=b=>{const u=new Uint8Array(b);let s='';for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode.apply(null,u.subarray(i,i+8192));return btoa(s)};
@@ -519,7 +533,7 @@ async function goiChu(p,d){                         // hỏi lần lượt từn
 async function traLoi(p,cau){
   const moc=p.lich.length,anh=()=>CAM&&p.hinh?[{inlineData:p.hinh}]:[],d=p.doc=taoDoc(p);
   const catLich=()=>{while(p.lich.length>24||(p.lich.length&&!(p.lich[0].role==='user'&&p.lich[0].parts[0].text)))p.lich.shift()};
-  trangThai('nghi');p.lich.push({role:'user',parts:[{text:cau},...anh()]});
+  trangThai('nghi');if(BAO.test(cau))lacGat(dongTac(cau));p.lich.push({role:'user',parts:[{text:cau},...anh()]});
   try{
     for(let i=0;i<5;i++){
       if(d.tat){p.lich.push({role:'model',parts:[{text:'…'}]});return catLich()}   // người dùng đã chạm để ngừng
@@ -569,7 +583,7 @@ function taoDoc(p){                                 // đọc dần từng câu;
       for(const x of cac){const u=new SpeechSynthesisUtterance(x);let roi=false;cho++;con+=x.length;
         u.lang=ma&&!/[ăâđêôơưàáảãạằắẳẵặầấẩẫậèéẻẽẹềếểễệìíỉĩịòóỏõọồốổỗộờớởỡợùúủũụừứửữựỳýỷỹỵ]/i.test(x)?ma:'vi-VN';
         const qua=()=>{if(roi||xong)return;roi=true;cho--;con-=x.length;canh();if(!cho&&dong)ket()};
-        u.onstart=()=>{if(P===p&&!xong){noi(x);netMat(x)}};
+        u.onstart=()=>{if(P===p&&!xong){noi(x);netMat(x);lacGat(dongTac(x))}};
         u.onerror=e=>{if(e.error==='canceled'||e.error==='interrupted'){if(!xong)d.stop();return}ghi('đọc lỗi: '+e.error);qua()};
         u.onend=qua;speechSynthesis.speak(u)}
       canh();
@@ -609,11 +623,12 @@ function nhan(p,j){
   if(j.toolCall){goiCongCu(p,j.toolCall.functionCalls||[]);return}
   const s=j.serverContent;if(!s)return;
   if(s.interrupted){ghi('bị ngắt lời');catLoi(p)}
-  if(s.inputTranscription&&s.inputTranscription.text){p.cu=Date.now();p.lanLoi=0;if(!p.nguon.size)trangThai('nghi')}
+  if(s.inputTranscription&&s.inputTranscription.text){p.cu=Date.now();p.lanLoi=0;if(!p.nguon.size)trangThai('nghi');
+    p.cauNghe=(p.cauNghe||'')+s.inputTranscription.text;if(BAO.test(p.cauNghe)){lacGat(dongTac(p.cauNghe));p.cauNghe=''}}
   if(p.boQua){if(s.turnComplete||s.interrupted){p.boQua=false;p.xongLuot=true}return}
   if(s.outputTranscription&&s.outputTranscription.text){
-    if(p.xongLuot){p.phu='';p.xongLuot=false}
-    p.phu+=s.outputTranscription.text;noi(p.phu.trim().slice(-220));netMat(p.phu);
+    if(p.xongLuot){p.phu='';p.xongLuot=false;p.daLac=false;p.cauNghe=''}
+    p.phu+=s.outputTranscription.text;noi(p.phu.trim().slice(-220));netMat(p.phu);if(!p.daLac)p.daLac=lacGat(dongTac(p.phu));
   }
   for(const x of (s.modelTurn&&s.modelTurn.parts)||[])if(x.inlineData&&/^audio\/pcm/.test(x.inlineData.mimeType))phat(p,x.inlineData.data);
   if(s.turnComplete){p.xongLuot=true;if(!p.nguon.size)hetCau(p)}
