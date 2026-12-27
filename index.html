@@ -111,7 +111,9 @@ small{color:#9aa8bd;font-size:14px;line-height:1.45}
 </form></div>
 <script>
 'use strict';
-const MAU='gemini-live-1', DIA_CHI='wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent';
+const CAC_MAU=['gemini-4-live','gemini-live-1'];      // dùng lần lượt: hết lượt mẫu này thì sang mẫu kia
+const HET={};const chonMau=()=>CAC_MAU.find(m=>!(HET[m]>Date.now()));
+const DIA_CHI='wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent';
 const DEM=.3;                    // giây âm thanh để dành trước khi phát, chống đứt tiếng
 const IM_LANG=90000;             // không ai nói gì thì tự nghỉ, để đỡ tốn lượt dùng
 const $=i=>document.getElementById(i);
@@ -161,8 +163,8 @@ const CONG_CU=[
   ham('tat_camera','Tắt camera'),
   ham('doi_nhan_vat','Đổi nhân vật',{nhan_vat:{type:'STRING',enum:Object.keys(VAI),description:Object.entries(VAI).map(([k,v])=>k+' = '+v.ten).join(', ')}},['nhan_vat']),
   ham('ket_thuc','Kết thúc cuộc trò chuyện sau lời chào tạm biệt',null,null,'NON_BLOCKING')];
-function cauHinh(tim,tiep){
-  const s={model:'models/'+MAU,
+function cauHinh(tim,tiep,mau){
+  const s={model:'models/'+mau,
     generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:C.giong}},languageCode:(VAI[C.vai]||{}).ma||'vi-VN'}},
     systemInstruction:{parts:[{text:huongDan()}]},inputAudioTranscription:{},outputAudioTranscription:{},
     realtimeInputConfig:{activityHandling:C.ngat?'START_OF_ACTIVITY_INTERRUPTS':'NO_INTERRUPTION',
@@ -318,9 +320,9 @@ async function batDau(){
   noiMang(p);theoDoi(p);
 }
 function noiMang(p){
-  p.san=false;
+  p.san=false;const m=chonMau()||CAC_MAU[0];if(p.mau!==m){p.mau=m;p.tiep=null}
   const ws=p.ws=new WebSocket(DIA_CHI+'?key='+encodeURIComponent(C.khoa));
-  ws.onopen=()=>ws.send(JSON.stringify(cauHinh(p.tim,p.tiep)));
+  ws.onopen=()=>ws.send(JSON.stringify(cauHinh(p.tim,p.tiep,m)));
   ws.onmessage=async e=>{
     let j;try{j=JSON.parse(typeof e.data==='string'?e.data:await e.data.text())}catch(x){return}
     if(P===p&&p.ws===ws)nhan(p,j);
@@ -330,14 +332,19 @@ function noiMang(p){
     ghi('mất kết nối '+e.code+' '+(e.reason||''));
     const l=(e.reason||'').toLowerCase();
     if(/api key|api_key|unauthenticated|permission/.test(l))return dung('Khóa API không đúng hoặc chưa được phép. Mở Cài đặt để nhập lại.');
-    if(/quota|exhausted|rate|billing/.test(l))return dung('Đã hết lượt miễn phí lúc này. Hãy thử lại sau.');
+    if(/quota|exhausted|rate.?limit|too many|billing|not found|not supported for/.test(l)){
+      HET[m]=Date.now()+3600000;                     // một giờ sau mới thử lại mẫu này
+      if(chonMau()){ghi('chuyển sang '+chonMau());catLoi(p);p.xongLuot=true;p.boQua=false;trangThai('noi_mang');noi('Đang đổi sang đường dự phòng…');return noiMang(p)}
+      CAC_MAU.forEach(x=>delete HET[x]);
+      return dung('Hết lượt miễn phí hôm nay. Google cấp lại vào khoảng 14 đến 15 giờ chiều.');
+    }
     if(++p.lanLoi>4)return dung(navigator.onLine?'Mất kết nối với Gemini. Chạm để thử lại.':'Máy đang mất mạng Wi-Fi.');
     if(!p.san&&p.tim)p.tim=false;      // có thể tài khoản không dùng được tìm kiếm
     setTimeout(()=>{if(P===p)noiMang(p)},700*p.lanLoi);
   };
 }
 function nhan(p,j){
-  if(j.setupComplete){p.san=true;p.cu=Date.now();ghi('đã kết nối');trangThai('nghe');noi(C.ten+' đang nghe…');if(p.chao){p.ws.send(JSON.stringify({realtimeInput:{text:p.chao}}));p.chao='';trangThai('nghi')}return}
+  if(j.setupComplete){p.san=true;p.cu=Date.now();ghi('đã kết nối '+p.mau);trangThai('nghe');noi(C.ten+' đang nghe…');if(p.chao){p.ws.send(JSON.stringify({realtimeInput:{text:p.chao}}));p.chao='';trangThai('nghi')}return}
   if(j.sessionResumptionUpdate&&j.sessionResumptionUpdate.resumable)p.tiep=j.sessionResumptionUpdate.newHandle;
   if(j.goAway){ghi('Google yêu cầu nối lại');const cu=p.ws;noiMang(p);cu.close(1000);return}
   if(j.toolCall){goiCongCu(p,j.toolCall.functionCalls||[]);return}
