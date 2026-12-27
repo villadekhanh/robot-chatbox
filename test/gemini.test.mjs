@@ -11,7 +11,7 @@ chay('hỏi thường: đúng địa chỉ, khóa, nội dung',()=>gemini({text:
   assert.equal(q.headers['x-goog-api-key'],'AIzaKHOA_GIA_123');
   assert.deepEqual(Object.keys(q.body).sort(),['contents','systemInstruction','tools']);
   assert.deepEqual(q.body.contents,[{role:'user',parts:[{text:'chào'}]}]);
-  const f=q.body.tools[0].functionDeclarations;assert.equal(f.length,12);assert.ok(f.every(x=>!('behavior' in x)));assert.equal(f[0].parameters.type,'OBJECT');
+  const f=q.body.tools[0].functionDeclarations;assert.equal(f.length,13);assert.ok(f.every(x=>!('behavior' in x)));assert.equal(f[0].parameters.type,'OBJECT');
   assert.deepEqual(r.doc,['Chào bạn.','Mình khỏe!']);
 });
 chay('gọi công cụ rồi trả lời, giữ chữ ký suy luận',(q,i)=>i?gemini({text:'Đã đặt.'}):gemini({functionCall:{name:'hen_gio',args:{giay:600,noi_dung:'tắt bếp'}},thoughtSignature:'KY'}),async r=>{
