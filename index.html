@@ -103,6 +103,8 @@ function cauHinh(tim,tiep){
   const s={model:'models/'+MAU,
     generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:C.giong}},languageCode:'vi-VN'}},
     systemInstruction:{parts:[{text:huongDan()}]},inputAudioTranscription:{},outputAudioTranscription:{},
+    realtimeInputConfig:{activityHandling:C.ngat?'START_OF_ACTIVITY_INTERRUPTS':'NO_INTERRUPTION',
+      automaticActivityDetection:{startOfSpeechSensitivity:'START_SENSITIVITY_LOW',silenceDurationMs:600}},
     sessionResumption:tiep?{handle:tiep}:{}};
   if(tim)s.tools=[{googleSearch:{}}];
   return{setup:s};
@@ -128,7 +130,7 @@ async function batDau(){
     const n=new AudioWorkletNode(p.vao,'thu',{numberOfOutputs:0});
     p.vao.createMediaStreamSource(p.mic).connect(n);
     n.port.onmessage=e=>{if(p.san&&p.ws.readyState===1){
-      if(!C.ngat&&(p.nguon.size||Date.now()<p.imTu))new Uint8Array(e.data).fill(0);   // robot đang nói: gửi im lặng
+      if(!C.ngat&&(p.nguon.size||!p.xongLuot||Date.now()<p.imTu))new Uint8Array(e.data).fill(0);   // robot đang nói: gửi im lặng
       p.ws.send(JSON.stringify({realtimeInput:{audio:{data:sang64(e.data),mimeType:'audio/pcm;rate=16000'}}}))}};
   }catch(e){
     if(P===p)dung(e&&e.name==='NotAllowedError'?'Chưa được phép dùng micro. Hãy cho phép trong cài đặt trang của Chrome.':'Không mở được micro.');
