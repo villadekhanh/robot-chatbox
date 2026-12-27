@@ -111,6 +111,7 @@ small{color:#9aa8bd;font-size:14px;line-height:1.45}
 </form></div>
 <script>
 'use strict';
+const PHIEN_BAN=2026122702;                        // tăng số này mỗi lần đăng bản mới
 const CAC_MAU=['gemini-4-live','gemini-live-1'];      // dùng lần lượt: hết lượt mẫu này thì sang mẫu kia
 const HET={};const chonMau=()=>CAC_MAU.find(m=>!(HET[m]>Date.now()));
 const DIA_CHI='wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent';
@@ -409,7 +410,7 @@ function veDS(){
   ve('dsNhac',NHAC,x=>luc(x.t)+' · '+x.nd,x=>{NHAC=NHAC.filter(y=>y!==x);CAT('chatbox-nhac',NHAC)},'Chưa có. Hãy nói: "10 phút nữa nhắc tôi tắt bếp".');
   ve('dsNho',NHO,x=>x,x=>{NHO=NHO.filter(y=>y!==x);CAT('chatbox-nho',NHO)},'Chưa có. Hãy nói: "Nhớ là tôi thích cà phê sữa".');
 }
-function moCai(){if(P)dung('','mở cài đặt');for(const k in MAC)if(typeof MAC[k]==='boolean')$(k).checked=C[k];else $(k).value=C[k];veDS();$('nk').textContent=NK.slice().reverse().join('\n')||'Chưa có gì';$('cai').hidden=false}
+function moCai(){if(P)dung('','mở cài đặt');for(const k in MAC)if(typeof MAC[k]==='boolean')$(k).checked=C[k];else $(k).value=C[k];veDS();$('nk').textContent='Bản '+PHIEN_BAN+'\n'+NK.slice().reverse().join('\n')||'Chưa có gì';$('cai').hidden=false}
 $('mat').onclick=()=>{
   if(!P){clearTimeout(hen);batDau()}
   else if(document.body.dataset.s==='noi'){ghi('chạm để ngừng câu');P.boQua=!P.xongLuot;const x=P.xongLuot;catLoi(P);P.xongLuot=x}   // chỉ ngừng câu đang nói
@@ -424,7 +425,15 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&P)dung('',
 let moi=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();moi=e;$('caiDat').hidden=false});
 $('caiDat').onclick=async()=>{if(!moi)return;moi.prompt();await moi.userChoice;moi=null;$('caiDat').hidden=true};
 (function chop(){setTimeout(()=>{$('mats').classList.add('chop');setTimeout(()=>$('mats').classList.remove('chop'),130);chop()},2200+Math.random()*3800)})();
-nghi();capTroi();giuSang();
+async function lenBanMoi(){                       // Chrome có thể mở bản cũ đã lưu: tự chuyển sang bản mới
+  try{
+    const t=await(await fetch(location.pathname+'?kt='+Date.now(),{cache:'no-store'})).text(),v=+(/PHIEN_BAN=(\d+)/.exec(t)||[])[1];
+    if(v>PHIEN_BAN&&!P&&$('cai').hidden&&$('bao').hidden&&!location.search.includes('b='+v)){ghi('lên bản '+v);location.replace(location.pathname+'?b='+v)}
+  }catch(e){}
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)lenBanMoi()});
+setInterval(()=>{if(!P)lenBanMoi()},3600000);
+nghi();capTroi();giuSang();lenBanMoi();
 </script>
 </body>
 </html>
