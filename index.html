@@ -164,6 +164,7 @@ function nhan(p,j){
   const s=j.serverContent;if(!s)return;
   if(s.interrupted){ghi('bị ngắt lời');catLoi(p)}
   if(s.inputTranscription&&s.inputTranscription.text){p.cu=Date.now();p.lanLoi=0;if(!p.nguon.size)trangThai('nghi')}
+  if(p.boQua){if(s.turnComplete||s.interrupted){p.boQua=false;p.xongLuot=true}return}
   if(s.outputTranscription&&s.outputTranscription.text){
     if(p.xongLuot){p.phu='';p.xongLuot=false}
     p.phu+=s.outputTranscription.text;noi(p.phu.trim().slice(-220));
@@ -189,7 +190,7 @@ function hetCau(p){p.dangNoi=false;if(P===p&&p.san)trangThai('nghe')}
 function catLoi(p){for(const q of p.nguon){q.onended=null;try{q.stop()}catch(e){}}p.nguon.clear();p.gio=0;p.xongLuot=true;hetCau(p)}
 function theoDoi(p){
   const a=new Uint8Array(p.do.fftSize),mieng=$('mieng');let ngam=true;
-  p.canh=setInterval(()=>{if(P===p&&p.san&&!p.nguon.size&&Date.now()-p.cu>IM_LANG)dung()},1000);
+  p.canh=setInterval(()=>{if(P===p&&p.san&&!p.nguon.size&&Date.now()-p.cu>IM_LANG)dung('','im lặng lâu')},1000);
   p.nhip=setInterval(()=>{                          // miệng: 12 lần/giây là đủ
     if(!p.nguon.size){if(!ngam){mieng.style.transform='';ngam=true}return}
     p.do.getByteTimeDomainData(a);let s=0;for(const v of a)s+=(v-128)**2;
@@ -203,22 +204,26 @@ function don(p){
   if(p.ws)try{p.ws.close(1000)}catch(e){}
   for(const c of [p.ra,p.vao])if(c&&c.state!=='closed')c.close();
 }
-function dung(loi){
+function dung(loi,vi){
   const p=P;P=null;if(p)don(p);
   if(khoaMan){khoaMan.release().catch(()=>{});khoaMan=null}
   clearTimeout(hen);$('mieng').style.transform='';
-  if(p)ghi(loi?'dừng: '+loi:'nghỉ');
+  if(p)ghi(loi?'dừng: '+loi:'nghỉ ('+(vi||'?')+')');
   if(loi){trangThai('loi');noi(loi);hen=setTimeout(()=>{if(!P)nghi()},12000)}else nghi();
 }
 function nghi(){trangThai('ngu');noi(C.khoa?'Chạm vào mặt để nói chuyện với '+C.ten:'Chạm để cài đặt lần đầu')}
-function moCai(){if(P)dung();for(const k in MAC)if(typeof MAC[k]==='boolean')$(k).checked=C[k];else $(k).value=C[k];$('nk').textContent=NK.slice().reverse().join('\n')||'Chưa có gì';$('cai').hidden=false}
-$('mat').onclick=()=>P?dung():(clearTimeout(hen),batDau());
+function moCai(){if(P)dung('','mở cài đặt');for(const k in MAC)if(typeof MAC[k]==='boolean')$(k).checked=C[k];else $(k).value=C[k];$('nk').textContent=NK.slice().reverse().join('\n')||'Chưa có gì';$('cai').hidden=false}
+$('mat').onclick=()=>{
+  if(!P){clearTimeout(hen);batDau()}
+  else if(document.body.dataset.s==='noi'){ghi('chạm để ngừng câu');P.boQua=!P.xongLuot;const x=P.xongLuot;catLoi(P);P.xongLuot=x}   // chỉ ngừng câu đang nói
+  else dung('','chạm khi đang nghe');
+};
 $('mat').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('mat').click()}};
 $('nut').onclick=moCai;$('dong').onclick=()=>{$('cai').hidden=true;nghi()};
 $('f').onsubmit=e=>{e.preventDefault();
   for(const k in MAC)C[k]=typeof MAC[k]==='boolean'?$(k).checked:$(k).value.trim()||MAC[k];
   localStorage.setItem('chatbox',JSON.stringify(C));$('cai').hidden=true;nghi()};
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&P)dung()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&P)dung('','rời trang hoặc tắt màn hình')});
 let moi=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();moi=e;$('caiDat').hidden=false});
 $('caiDat').onclick=async()=>{if(!moi)return;moi.prompt();await moi.userChoice;moi=null;$('caiDat').hidden=true};
 (function chop(){setTimeout(()=>{$('mats').classList.add('chop');setTimeout(()=>$('mats').classList.remove('chop'),130);chop()},2200+Math.random()*3800)})();
