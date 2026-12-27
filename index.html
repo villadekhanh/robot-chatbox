@@ -166,7 +166,7 @@ const CONG_CU=[
 function cauHinh(tim,tiep,mau){
   const s={model:'models/'+mau,
     generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:C.giong}},languageCode:(VAI[C.vai]||{}).ma||'vi-VN'}},
-    systemInstruction:{parts:[{text:huongDan()}]},inputAudioTranscription:{},outputAudioTranscription:{},
+    systemInstruction:{parts:[{text:huongDan()+(tim?'':'\nHiện không tra cứu được trên mạng. Hỏi tin tức mới hay giá cả thì nói thẳng là chưa tra được, đừng đoán.')}]},inputAudioTranscription:{},outputAudioTranscription:{},
     realtimeInputConfig:{activityHandling:C.ngat?'START_OF_ACTIVITY_INTERRUPTS':'NO_INTERRUPTION',
       automaticActivityDetection:{startOfSpeechSensitivity:'START_SENSITIVITY_LOW',silenceDurationMs:600}},
     contextWindowCompression:{slidingWindow:{}},sessionResumption:tiep?{handle:tiep}:{},
@@ -320,7 +320,8 @@ async function batDau(){
   noiMang(p);theoDoi(p);
 }
 function noiMang(p){
-  p.san=false;const m=chonMau()||CAC_MAU[0];if(p.mau!==m){p.mau=m;p.tiep=null}
+  p.san=false;const m=chonMau()||CAC_MAU[0];if(p.mau!==m){p.mau=m;p.tiep=null;p.tim=C.tim}
+  if(HET[m+'+tim']>Date.now())p.tim=false;const coTim=p.tim;
   const ws=p.ws=new WebSocket(DIA_CHI+'?key='+encodeURIComponent(C.khoa));
   ws.onopen=()=>ws.send(JSON.stringify(cauHinh(p.tim,p.tiep,m)));
   ws.onmessage=async e=>{
@@ -333,6 +334,7 @@ function noiMang(p){
     const l=(e.reason||'').toLowerCase();
     if(/api key|api_key|unauthenticated|permission/.test(l))return dung('Khóa API không đúng hoặc chưa được phép. Mở Cài đặt để nhập lại.');
     if(/quota|exhausted|rate.?limit|too many|billing|not found|not supported for/.test(l)){
+      if(coTim){HET[m+'+tim']=Date.now()+3600000;ghi('tìm Google hết lượt, nối lại không kèm tìm kiếm');catLoi(p);p.boQua=false;p.tiep=null;trangThai('noi_mang');return noiMang(p)}
       HET[m]=Date.now()+3600000;                     // một giờ sau mới thử lại mẫu này
       if(chonMau()){ghi('chuyển sang '+chonMau());catLoi(p);p.xongLuot=true;p.boQua=false;trangThai('noi_mang');noi('Đang đổi sang đường dự phòng…');return noiMang(p)}
       CAC_MAU.forEach(x=>delete HET[x]);
