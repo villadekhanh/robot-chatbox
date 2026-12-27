@@ -14,22 +14,22 @@
 html,body{height:100%;margin:0;background:#0b0f1a;color:#eef3fa;font-family:system-ui,sans-serif;overflow:hidden}
 #mat{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9vmin;user-select:none;touch-action:manipulation;cursor:pointer;transition:opacity .8s}
 body[data-s=ngu] #mat{opacity:.45}
-.mats{display:flex;gap:20vmin;transition:transform .5s}
-.m{width:21vmin;height:29vmin;border-radius:10vmin;background:var(--mau);box-shadow:0 0 8vmin color-mix(in srgb,var(--mau) 45%,transparent);transition:height .25s,border-radius .25s,background .4s,transform .3s}
-.mats.chop .m{height:2.4vmin!important;transition-duration:.07s}
-#mieng{width:20vmin;height:3vmin;border-radius:6vmin;background:var(--mau);transition:background .4s,width .2s}
-body[data-s=ngu] .m{height:3vmin}
+.mats{display:flex;gap:20vmin;will-change:transform}
+.m{width:21vmin;height:33vmin;border-radius:10vmin;background:var(--mau);will-change:transform;transition:transform .2s}
+#mieng{width:20vmin;height:20vmin;margin-top:-8vmin;border-radius:7vmin;background:var(--mau);transform:scaleY(.15);will-change:transform;transition:transform .08s linear}
+.mats.chop .m{transform:scaleY(.07)!important;transition-duration:.07s}
+body[data-s=ngu] .m{transform:scaleY(.1)}
 body[data-s=noi_mang]{--mau:#9aa8bd}
+body[data-s=noi_mang] .m{transform:scaleY(.6)}
 body[data-s=nghe]{--mau:#5ce1ff}
-body[data-s=nghe] .m{height:33vmin}
 body[data-s=nghi]{--mau:#ffc861}
-body[data-s=nghi] .mats{transform:translateY(-4vmin)}
-body[data-s=nghi] .m{height:22vmin;animation:nhin 1.6s ease-in-out infinite}
-body[data-s=nghi] #mieng{width:9vmin}
+body[data-s=nghi] .m{transform:scaleY(.7)}
+body[data-s=nghi] .mats{animation:nhin 1.6s ease-in-out infinite}
 body[data-s=noi]{--mau:#7df0a8}
+body[data-s=noi] .m{transform:scaleY(.88)}
 body[data-s=loi]{--mau:#ff8f7d}
-body[data-s=loi] .m{height:12vmin}
-@keyframes nhin{0%,100%{transform:translateX(-3vmin)}50%{transform:translateX(3vmin)}}
+body[data-s=loi] .m{transform:scaleY(.4)}
+@keyframes nhin{0%,100%{transform:translate(-3vmin,-4vmin)}50%{transform:translate(3vmin,-4vmin)}}
 #chu{position:fixed;left:6vw;right:6vw;bottom:max(5vh,env(safe-area-inset-bottom));text-align:center;font-size:clamp(18px,4.6vmin,34px);line-height:1.4;color:#c7d2e2;pointer-events:none;max-height:26vh;display:flex;flex-direction:column;justify-content:flex-end;overflow:hidden;text-wrap:pretty}
 #nut{position:fixed;top:max(14px,env(safe-area-inset-top));right:14px;width:52px;height:52px;border:0;border-radius:50%;background:#ffffff12;color:#c7d2e2;display:grid;place-items:center}
 #cai{position:fixed;inset:0;background:#0b0f1a;overflow:auto;padding:24px 20px 40px}
@@ -65,14 +65,16 @@ small{color:#9aa8bd;font-size:14px;line-height:1.45}
   <label>Tính cách<textarea id="tinh" maxlength="1500"></textarea></label>
   <label>Giọng<select id="giong"></select></label>
   <label class="o"><input id="tim" type="checkbox">Cho phép tìm Google khi cần tin mới</label>
+  <label class="o"><input id="ngat" type="checkbox">Cho phép ngắt lời khi robot đang nói (có thể tự nghe nhầm tiếng mình)</label>
   <div class="h"><button type="button" id="dong">Đóng</button><button>Lưu</button></div>
 </form></div>
 <script>
 'use strict';
 const MAU='gemini-live-1', DIA_CHI='wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent';
+const DEM=.3;                    // giây âm thanh để dành trước khi phát, chống đứt tiếng
 const IM_LANG=45000;             // không ai nói gì thì tự nghỉ, để đỡ tốn lượt dùng
 const $=i=>document.getElementById(i);
-const MAC={khoa:'',ten:'Bống',goi:'bạn',xung:'mình',tinh:'Vui vẻ, thân thiện, hơi hài hước, trả lời ngắn gọn.',giong:'Kore',tim:true};
+const MAC={khoa:'',ten:'Bống',goi:'bạn',xung:'mình',tinh:'Vui vẻ, thân thiện, hơi hài hước, trả lời ngắn gọn.',giong:'Kore',tim:true,ngat:false};
 const GIONG={Kore:'Kore',Puck:'Puck',Charon:'Charon',Aoede:'Aoede',Fenrir:'Fenrir',Zephyr:'Zephyr'};
 let C={...MAC};try{C={...MAC,...JSON.parse(localStorage.getItem('chatbox')||'{}')}}catch(e){}
 for(const g in GIONG)$('giong').add(new Option(GIONG[g],g));
@@ -104,10 +106,10 @@ process(i){const c=i[0][0];if(c)for(let k=0;k<c.length;k++){const v=Math.max(-1,
 async function batDau(){
   if(P)return;
   if(!C.khoa){moCai();return}
-  const p=P={ws:null,nguon:new Set(),gio:0,tiep:null,san:false,tim:C.tim,cu:Date.now(),lanLoi:0,phu:'',xongLuot:true};
+  const p=P={ws:null,nguon:new Set(),gio:0,tiep:null,san:false,tim:C.tim,cu:Date.now(),lanLoi:0,phu:'',xongLuot:true,dem:DEM,hut:0,imTu:0};
   trangThai('noi_mang');noi('Đang kết nối…');
   try{
-    p.ra=new AudioContext({sampleRate:24000});p.vao=new AudioContext({sampleRate:16000});
+    p.ra=new AudioContext({sampleRate:24000,latencyHint:'playback'});p.vao=new AudioContext({sampleRate:16000});
     p.ra.resume();p.vao.resume();
     p.do=p.ra.createAnalyser();p.do.fftSize=512;p.do.connect(p.ra.destination);
     p.mic=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
@@ -117,7 +119,9 @@ async function batDau(){
     if(P!==p){don(p);return}
     const n=new AudioWorkletNode(p.vao,'thu',{numberOfOutputs:0});
     p.vao.createMediaStreamSource(p.mic).connect(n);
-    n.port.onmessage=e=>{if(p.san&&p.ws.readyState===1)p.ws.send(JSON.stringify({realtimeInput:{audio:{data:sang64(e.data),mimeType:'audio/pcm;rate=16000'}}}))};
+    n.port.onmessage=e=>{if(p.san&&p.ws.readyState===1){
+      if(!C.ngat&&(p.nguon.size||Date.now()<p.imTu))new Uint8Array(e.data).fill(0);   // robot đang nói: gửi im lặng
+      p.ws.send(JSON.stringify({realtimeInput:{audio:{data:sang64(e.data),mimeType:'audio/pcm;rate=16000'}}}))}};
   }catch(e){
     if(P===p)dung(e&&e.name==='NotAllowedError'?'Chưa được phép dùng micro. Hãy cho phép trong cài đặt trang của Chrome.':'Không mở được micro.');
     else don(p);
@@ -156,30 +160,35 @@ function nhan(p,j){
     p.phu+=s.outputTranscription.text;noi(p.phu.trim().slice(-220));
   }
   for(const x of (s.modelTurn&&s.modelTurn.parts)||[])if(x.inlineData&&/^audio\/pcm/.test(x.inlineData.mimeType))phat(p,x.inlineData.data);
-  if(s.turnComplete){p.xongLuot=true;if(!p.nguon.size&&document.body.dataset.s==='nghi')trangThai('nghe')}
+  if(s.turnComplete){p.xongLuot=true;if(!p.nguon.size)hetCau(p)}
 }
 function phat(p,d){
   const t=atob(d),n=t.length>>1;if(!n)return;
   const b=p.ra.createBuffer(1,n,24000),c=b.getChannelData(0);
   for(let i=0;i<n;i++){let v=t.charCodeAt(2*i)|t.charCodeAt(2*i+1)<<8;if(v>32767)v-=65536;c[i]=v/32768}
   const q=p.ra.createBufferSource();q.buffer=b;q.connect(p.do);
-  p.gio=Math.max(p.gio,p.ra.currentTime+.06);q.start(p.gio);p.gio+=b.duration;
-  p.nguon.add(q);trangThai('noi');p.cu=Date.now();
-  q.onended=()=>{p.nguon.delete(q);p.cu=Date.now();if(P===p&&!p.nguon.size&&p.san)trangThai('nghe')};
+  const gio=p.ra.currentTime;
+  if(p.gio<gio+.01){                               // bắt đầu câu mới, hoặc vừa bị hụt giữa câu
+    if(p.dangNoi){p.hut++;p.dem=Math.min(1,p.dem+.2)}
+    p.gio=gio+p.dem;
+  }
+  p.dangNoi=true;q.start(p.gio);p.gio+=b.duration;
+  p.nguon.add(q);if(document.body.dataset.s!=='noi')trangThai('noi');p.cu=Date.now();
+  q.onended=()=>{p.nguon.delete(q);p.cu=Date.now();if(!p.nguon.size){p.imTu=Date.now()+350;if(p.xongLuot)hetCau(p)}};
 }
-function catLoi(p){for(const q of p.nguon){q.onended=null;try{q.stop()}catch(e){}}p.nguon.clear();p.gio=0;p.xongLuot=true;if(P===p)trangThai('nghe')}
+function hetCau(p){p.dangNoi=false;if(P===p&&p.san)trangThai('nghe')}
+function catLoi(p){for(const q of p.nguon){q.onended=null;try{q.stop()}catch(e){}}p.nguon.clear();p.gio=0;p.xongLuot=true;hetCau(p)}
 function theoDoi(p){
-  const a=new Uint8Array(p.do.fftSize),mieng=$('mieng');
-  p.dem=setInterval(()=>{if(P===p&&p.san&&!p.nguon.size&&Date.now()-p.cu>IM_LANG)dung()},1000);
-  (function ve(){
-    if(P!==p){mieng.style.height='';return}
-    if(p.nguon.size){p.do.getByteTimeDomainData(a);let s=0;for(const v of a)s+=(v-128)**2;mieng.style.height=(3+Math.min(17,Math.sqrt(s/a.length)*.75))+'vmin'}
-    else mieng.style.height='';
-    requestAnimationFrame(ve);
-  })();
+  const a=new Uint8Array(p.do.fftSize),mieng=$('mieng');let ngam=true;
+  p.canh=setInterval(()=>{if(P===p&&p.san&&!p.nguon.size&&Date.now()-p.cu>IM_LANG)dung()},1000);
+  p.nhip=setInterval(()=>{                          // miệng: 12 lần/giây là đủ
+    if(!p.nguon.size){if(!ngam){mieng.style.transform='';ngam=true}return}
+    p.do.getByteTimeDomainData(a);let s=0;for(const v of a)s+=(v-128)**2;
+    mieng.style.transform='scaleY('+(.15+Math.min(.85,Math.sqrt(s/a.length)*.037)).toFixed(2)+')';ngam=false;
+  },80);
 }
 function don(p){
-  clearInterval(p.dem);
+  clearInterval(p.nhip);clearInterval(p.canh);
   if(p.nguon)for(const q of p.nguon){q.onended=null;try{q.stop()}catch(e){}}
   if(p.mic)p.mic.getTracks().forEach(t=>t.stop());
   if(p.ws)try{p.ws.close(1000)}catch(e){}
@@ -188,16 +197,16 @@ function don(p){
 function dung(loi){
   const p=P;P=null;if(p)don(p);
   if(khoaMan){khoaMan.release().catch(()=>{});khoaMan=null}
-  clearTimeout(hen);$('mieng').style.height='';
+  clearTimeout(hen);$('mieng').style.transform='';
   if(loi){trangThai('loi');noi(loi);hen=setTimeout(()=>{if(!P)nghi()},12000)}else nghi();
 }
 function nghi(){trangThai('ngu');noi(C.khoa?'Chạm vào mặt để nói chuyện với '+C.ten:'Chạm để cài đặt lần đầu')}
-function moCai(){if(P)dung();for(const k in MAC)if(k==='tim')$(k).checked=C[k];else $(k).value=C[k];$('cai').hidden=false}
+function moCai(){if(P)dung();for(const k in MAC)if(typeof MAC[k]==='boolean')$(k).checked=C[k];else $(k).value=C[k];$('cai').hidden=false}
 $('mat').onclick=()=>P?dung():(clearTimeout(hen),batDau());
 $('mat').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('mat').click()}};
 $('nut').onclick=moCai;$('dong').onclick=()=>{$('cai').hidden=true;nghi()};
 $('f').onsubmit=e=>{e.preventDefault();
-  for(const k in MAC)C[k]=k==='tim'?$(k).checked:$(k).value.trim()||MAC[k];
+  for(const k in MAC)C[k]=typeof MAC[k]==='boolean'?$(k).checked:$(k).value.trim()||MAC[k];
   localStorage.setItem('chatbox',JSON.stringify(C));$('cai').hidden=true;nghi()};
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&P)dung()});
 (function chop(){setTimeout(()=>{$('mats').classList.add('chop');setTimeout(()=>$('mats').classList.remove('chop'),130);chop()},2200+Math.random()*3800)})();
