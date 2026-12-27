@@ -15,7 +15,7 @@ chay('hỏi thường: đúng dạng OpenAI',[A],()=>oai({content:'Chào bạn.'
   await r.hoi('chào');const q=r.goi[0];
   assert.equal(q.url,'https://a.example/v1/chat/completions');assert.equal(q.headers.Authorization,'Bearer khoa-bi-mat-A');assert.equal(q.body.model,'mau-a');
   assert.deepEqual(q.body.messages.map(m=>m.role),['system','user']);
-  const t=q.body.tools;assert.equal(t.length,14);assert.ok(!JSON.stringify(t).match(/behavior|"STRING"|"OBJECT"|"INTEGER"/));
+  const t=q.body.tools;assert.equal(t.length,16);assert.ok(!JSON.stringify(t).match(/behavior|"STRING"|"OBJECT"|"INTEGER"/));
   assert.ok(t.every(x=>x.function.parameters.type==='object'));assert.deepEqual(r.doc,['Chào bạn.']);
 });
 chay('nhiều công cụ một lúc, trả kết quả đúng id',[A],(q,i)=>i?oai({content:'Xong.'}):oai({content:null,reasoning_content:'nghĩ',tool_calls:[goiHam('hen_gio',{giay:60,noi_dung:'trà'},'x1'),goiHam('ghi_nho',{noi_dung:'thích trà'},'x2')]}),async r=>{
