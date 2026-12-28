@@ -175,7 +175,7 @@ small{color:#9aa8bd;font-size:14px;line-height:1.45}
 </form></div>
 <script>
 'use strict';
-const PHIEN_BAN=2026122712;                        // tăng số này mỗi lần đăng bản mới
+const PHIEN_BAN=2026122801;                        // tăng số này mỗi lần đăng bản mới
 const CAC_MAU=['gemini-4-live','gemini-live-1'];      // dùng lần lượt: hết lượt mẫu này thì sang mẫu kia
 const MAU_CHU=['gemini-3.5-flash-lite','gemini-3.1-flash-lite'];   // đường tiết kiệm: máy tự nghe, tự đọc
 let HET={};try{HET=JSON.parse(localStorage.getItem('chatbox-het')||'{}')}catch(e){}
@@ -274,7 +274,7 @@ function huongDan(){
 const chu_=(d)=>({type:'STRING',description:d}),ham=(name,description,properties,required,behavior)=>({name,description,behavior:behavior||'BLOCKING',...(properties?{parameters:{type:'OBJECT',properties,required:required||[]}}:{})});
 const CONG_CU=[
   ham('hen_gio','Đặt hẹn giờ đếm ngược',{giay:{type:'INTEGER',description:'Số giây kể từ bây giờ'},noi_dung:chu_('Việc cần nhắc, ngắn gọn')},['giay','noi_dung']),
-  ham('nhac_luc','Đặt nhắc việc: một lần vào thời điểm cụ thể, hoặc lặp lại theo ngày, tuần, tháng, năm, tính theo dương lịch hay âm lịch. Ngày âm thì đưa nguyên số ngày, tháng âm, không tự đổi sang dương lịch',{
+  ham('nhac_luc','Đặt nhắc việc: một lần vào thời điểm cụ thể, hoặc lặp lại theo ngày, tuần, tháng, năm, tính theo dương lịch hay âm lịch. Ngày âm thì đưa nguyên số ngày, tháng âm, không tự đổi sang dương lịch. Câu nghe được có thể mất chữ đầu: nếu câu cụt, ví dụ bắt đầu bằng "và mùng một", thì hỏi lại còn ngày nào nữa rồi mới đặt',{
     noi_dung:chu_('Việc cần nhắc, ngắn gọn'),thoi_diem:chu_('Chỉ cho nhắc một lần theo dương lịch: giờ Việt Nam dạng YYYY-MM-DDTHH:mm'),
     lap:{type:'STRING',enum:['khong','ngay','tuan','thang','nam'],description:'Kiểu lặp; giỗ, sinh nhật là nam; rằm và mùng một là thang'},
     gio:chu_('Giờ nhắc dạng HH:mm, cần khi lặp lại hoặc dùng ngày âm'),am_lich:{type:'BOOLEAN',description:'true nếu ngày, tháng là âm lịch'},
@@ -693,7 +693,7 @@ function nghe(p){
   if(P!==p||p.tai)return;
   const K=window.SpeechRecognition||window.webkitSpeechRecognition,t=p.tai=new K();let cau='';
   t.lang=(VAI[C.vai]||{}).ma||'vi-VN';t.interimResults=true;
-  t.onresult=e=>{let x='';for(const q of e.results){x+=q[0].transcript;if(q.isFinal)cau=x}if(x.trim())noi('“'+x.trim().slice(-180)+'”')};
+  t.onresult=e=>{moMic();let x='';for(const q of e.results){x+=q[0].transcript;if(q.isFinal)cau=x}if(x.trim())noi('“'+x.trim().slice(-180)+'”')};
   t.onerror=e=>{
     if(e.error==='not-allowed'||e.error==='service-not-allowed'){p.tai=null;dung('Chưa được phép dùng micro. Hãy cho phép trong cài đặt trang của Chrome.');return}
     if(e.error!=='no-speech'&&e.error!=='aborted'){ghi('nghe lỗi: '+e.error);p.loiNghe++}
@@ -705,7 +705,9 @@ function nghe(p){
     if(++p.trong>=3)return dung('','im lặng lâu');  // mỗi lượt nghe Chrome kêu một tiếng, nên không nghe mãi
     setTimeout(()=>nghe(p),300);
   };
-  trangThai('nghe');noi(C.ten+' đang nghe…');
+  // Chrome mất cỡ một giây mới mở micro: chỉ báo đang nghe khi micro mở thật, kẻo người dùng nói sớm bị mất chữ đầu
+  const moMic=()=>{if(P===p&&p.tai===t&&document.body.dataset.s!=='nghe'){trangThai('nghe');noi('Nói đi, '+C.ten+' đang nghe…')}};
+  t.onaudiostart=moMic;t.onspeechstart=moMic;trangThai('noi_mang');noi('Đợi chút…');
   try{t.start()}catch(e){p.tai=null;p.loiNghe++;if(p.loiNghe>3)dung('Máy không nghe được lúc này. Chạm để thử lại.');else setTimeout(()=>nghe(p),600)}
 }
 const KHONG_MANG='\nHiện không tra cứu được trên mạng. Ngoài các công cụ đã có, hỏi điều mới xảy ra hay giá cả thì nói thẳng là chưa tra được, đừng đoán.';
