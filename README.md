@@ -11,8 +11,9 @@ Biến điện thoại Android cũ thành robot để bàn nói tiếng Việt: 
 Mở nhạc ra loa, đọc tin, báo ra điện thoại và giữ bản sao trí nhớ cần một máy chủ riêng, không nằm trong repo này.
 
 **Mã nguồn**
-- `index.html`: toàn bộ robot, không cần bước build.
+- `index.html`: giao diện và danh sách tệp nạp; `js/`: mã, mỗi chức năng một tệp, không cần bước build.
+- Thêm công cụ cho AI: gọi `congCu(...)` trong tệp của chức năng đó, cách dùng ghi ở đầu `js/cong-cu.js`.
 - `thu-goi.html`: trang thử gọi tên "Hey Assistant", dùng [VoxRT](https://github.com/VoxRT/voxrt-wake-word-browser).
 - `test/`: chạy bằng `node --test test/*.test.mjs`, không gọi mạng thật.
 
-Mỗi bản mới phải tăng `PHIEN_BAN` trong `index.html`; robot đang mở sẽ tự cập nhật.
+Mỗi bản mới phải tăng `PHIEN_BAN` và các số `?v=` trong `index.html`; robot đang mở sẽ tự cập nhật.

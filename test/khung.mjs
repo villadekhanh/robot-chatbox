@@ -1,8 +1,8 @@
-// Chạy phần <script> của index.html trong Node với trình duyệt giả. Không gọi mạng thật.
+// Chạy các tệp mã mà index.html nạp, đúng thứ tự, trong Node với trình duyệt giả. Không gọi mạng thật.
 import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 const HTML=readFileSync(new URL('../index.html',import.meta.url),'utf8');
-const MA=HTML.slice(HTML.indexOf('<script>')+8,HTML.lastIndexOf('</script>'));
+export const MA=[...HTML.matchAll(/<script(?: src="([^"?]+)\?v=\d+")?>([\s\S]*?)<\/script>/g)].map(([,u,ma])=>[u||'index.html',u?readFileSync(new URL('../'+u,import.meta.url),'utf8'):ma]);
 
 class El{
   constructor(){this.hidden=true;this.style={};this.dataset={};this.con=[];this.value='';this.textContent='';this.options=[];
@@ -38,7 +38,7 @@ export function mo({luu={},traLoi,that}={}){          // that: đồng hồ ch�
   g.speechSynthesis={speak(u){hang.push(u);tiep()},cancel(){const c=dang?[dang,...hang]:hang;dang=null;hang=[];c.forEach(u=>u.onerror&&u.onerror({error:'canceled'}))}};
   g.SpeechRecognition=class{start(){} abort(){}};
   g.window=g;g.globalThis=g;
-  vm.createContext(g);vm.runInContext(MA+'\n;window.__e=s=>eval(s)',g);
+  vm.createContext(g);for(const[ten,ma]of MA)vm.runInContext(ma,g,{filename:ten});vm.runInContext('window.__e=s=>eval(s)',g);
   const e=g.__e;
   return{e,els,goi,doc,kho,g,
     batDau(){e("P={chu:true,san:true,nguon:new Set(),lich:[],trong:0,loiNghe:0,cu:Date.now(),phu:'',xongLuot:true,ws:{readyState:1,close(){}}}")},
