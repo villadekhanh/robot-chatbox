@@ -3,55 +3,52 @@
 button{font:inherit;font-weight:600;padding:14px;border:0;border-radius:12px;background:#5ce1ff;color:#07202a;width:100%;margin-bottom:10px}button.p{background:#263149;color:#eef3fa}
 .k{display:flex;gap:10px;margin-bottom:12px}.k div{flex:1;background:#182033;border-radius:12px;padding:12px}.k b{display:block;font-size:40px;line-height:1.1}.k .n{outline:4px solid #7df0a8}i{display:block;height:8px;background:#34405a;border-radius:4px;overflow:hidden;margin-top:8px}i::after{content:"";display:block;height:100%;width:calc(var(--d,0)*100%);background:#7df0a8}
 pre{white-space:pre-wrap;font-size:14px;color:#c7d2e2;background:#182033;border-radius:12px;padding:12px;min-height:60px}</style></head><body>
-<h1>Thử gọi tên robot</h1><p>Bấm Bắt đầu, đứng cách 2 mét, gọi mỗi câu 10 lần. Sau đó cứ để máy đó một buổi tối xem nó tự nhận nhầm mấy lần. Âm thanh chỉ xử lý trên máy này.</p>
+<h1>Thử gọi tên robot</h1><p>Bấm Bắt đầu, đứng cách 2 mét, gọi "Hey Assistant" 10 lần. Sau đó cứ để máy đó một buổi tối xem nó tự nhận nhầm mấy lần. Âm thanh chỉ xử lý trên máy này.</p>
 <button id="bat">Bắt đầu</button>
-<div class="k"><div id="oJ">Hey Jarvis<b id="sJ">0</b><i id="dJ"></i></div><div id="oA">Hey Assistant<b id="sA">0</b><i id="dA"></i></div></div>
+<div class="k"><div id="oA">Hey Assistant<b id="sA">0</b><i id="dA"></i></div></div>
 <p id="tt">Chưa chạy.</p>
-<button class="p" id="nhuong">Thử nhường micro cho Chrome nghe</button><button class="p" id="xoa">Đếm lại từ đầu</button><pre id="nk"></pre>
+<button class="p" id="nhuong">Thử gọi rồi nói luôn</button><button class="p" id="xoa">Đếm lại từ đầu</button><pre id="nk"></pre>
 <script type="module">
-const ORT='https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/',VOX='https://cdn.jsdelivr.net/npm/@voxrt/wake-word-browser@0.1.1/',$=i=>document.getElementById(i);
-let D=JSON.parse(localStorage.getItem('thu-goi')||'null')||{J:0,A:0,giay:0,nk:[]},chay=null;
-const luu=()=>localStorage.setItem('thu-goi',JSON.stringify(D)),ve=()=>{$('sJ').textContent=D.J;$('sA').textContent=D.A;$('nk').textContent=D.nk.slice().reverse().join('\n')};
+const VOX='https://cdn.jsdelivr.net/npm/@voxrt/wake-word-browser@0.1.1/',$=i=>document.getElementById(i);
+let D=JSON.parse(localStorage.getItem('thu-goi')||'null')||{A:0,giay:0,nk:[]},chay=null;
+const luu=()=>localStorage.setItem('thu-goi',JSON.stringify(D)),ve=()=>{$('sA').textContent=D.A;$('nk').textContent=D.nk.slice().reverse().join('\n')};
 const ghi=t=>{D.nk.push(new Date().toLocaleTimeString('vi-VN')+' '+t);D.nk=D.nk.slice(-200);luu();ve()};
-const nhan=(k,diem)=>{D[k]++;ghi((k==='J'?'Hey Jarvis':'Hey Assistant')+' '+diem.toFixed(2));const o=$('o'+k);o.classList.add('n');setTimeout(()=>o.classList.remove('n'),900)};
+const nhan=diem=>{D.A++;ghi('Hey Assistant '+diem.toFixed(2));const o=$('oA');o.classList.add('n');setTimeout(()=>o.classList.remove('n'),900);if(doiGoi){doiGoi=false;chromeNghe()}};
 const THU=`registerProcessor('thu',class extends AudioWorkletProcessor{constructor(){super();this.b=new Int16Array(1280);this.n=0}
 process(i){const c=i[0][0];if(c)for(let k=0;k<c.length;k++){this.b[this.n++]=Math.max(-1,Math.min(1,c[k]))*32767;if(this.n===1280){this.port.postMessage(this.b.slice());this.n=0}}return true}})`;
-// openWakeWord: 80 ms âm thanh → phổ mel → đặc trưng → điểm
-export async function taoJarvis(tep='goi/hey_jarvis_v0.1.onnx',goc='goi/'){
-  const ort=await import(ORT+'ort.wasm.min.mjs');ort.env.wasm.wasmPaths=ORT;ort.env.wasm.numThreads=1;
-  const nap=u=>ort.InferenceSession.create(u,{executionProviders:['wasm']}),[mel,emb,ww]=await Promise.all([nap(goc+'melspectrogram.onnx'),nap(goc+'embedding_model.onnx'),nap(tep)]);
-  let am=new Float32Array(1760),pho=new Float32Array(76*32).fill(1),dt=new Float32Array(16*96),im=0,khoi=0;
-  return async b=>{
-    am.copyWithin(0,1280);for(let i=0;i<1280;i++)am[480+i]=b[i];
-    const m=(await mel.run({[mel.inputNames[0]]:new ort.Tensor('float32',am,[1,1760])}))[mel.outputNames[0]].data;
-    pho.copyWithin(0,m.length);for(let i=0;i<m.length;i++)pho[76*32-m.length+i]=m[i]/10+2;
-    const e=(await emb.run({[emb.inputNames[0]]:new ort.Tensor('float32',pho,[1,76,32,1])}))[emb.outputNames[0]].data;
-    dt.copyWithin(0,96);dt.set(e,15*96);
-    const d=(await ww.run({[ww.inputNames[0]]:new ort.Tensor('float32',dt,[1,16,96])}))[ww.outputNames[0]].data[0];
-    khoi++;if(im>0)im--;const trung=khoi>16&&d>=.5&&!im;if(trung)im=25;return{diem:khoi>16?d:0,trung}}}
 export async function taoVox(){const v=await import(VOX+'voxrt-wake-word-browser.js');await v.default();const e=v.WakeWordEngine.fromBytes(new Uint8Array(await(await fetch(VOX+'voxrt_wake_word.vxrt')).arrayBuffer()));
   return b=>{const ds=e.pushPcmI16(b);return{diem:e.currentScore(),trung:ds.length>0&&ds[0].score}}}
-let mayNghe=null;
+let mayNghe=null,doiGoi=false,chrome=false;
 async function bat(tuDong){
-  if(chay)return;const c=chay={};$('tt').textContent='Đang nạp…';
+  if(chay||chrome)return;const c=chay={};$('tt').textContent='Đang nạp…';
   try{
-    if(!mayNghe){const[J,A]=await Promise.allSettled([taoJarvis(),taoVox()]);if(J.status==='rejected')ghi('Hey Jarvis không nạp được: '+J.reason.message);if(A.status==='rejected')ghi('Hey Assistant không nạp được: '+A.reason.message);mayNghe=[J.value,A.value]}
+    mayNghe=mayNghe||await taoVox();
     c.mic=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
     c.ac=new AudioContext({sampleRate:16000});c.ac.resume();const u=URL.createObjectURL(new Blob([THU],{type:'text/javascript'}));await c.ac.audioWorklet.addModule(u);
     const n=new AudioWorkletNode(c.ac,'thu',{numberOfOutputs:0});c.ac.createMediaStreamSource(c.mic).connect(n);
-    let hang=Promise.resolve(),cho=0,tJ=0,tA=0,k=0,bo=0;
+    let hang=Promise.resolve(),cho=0,tA=0,k=0,bo=0;
     n.port.onmessage=e=>{if(cho>12){bo++;return}cho++;hang=hang.then(async()=>{
-      let t=performance.now();if(mayNghe[0]){const r=await mayNghe[0](e.data);$('dJ').style.setProperty('--d',r.diem);if(r.trung)nhan('J',r.diem)}tJ+=performance.now()-t;
-      t=performance.now();if(mayNghe[1]){const r=mayNghe[1](e.data);$('dA').style.setProperty('--d',r.diem);if(r.trung)nhan('A',r.trung)}tA+=performance.now()-t;
-      if(++k%62===0){D.giay+=5;luu();$('tt').textContent=`Đang nghe được ${(D.giay/60).toFixed(0)} phút. Máy bận: Jarvis ${(tJ/49.6).toFixed(0)}%, Assistant ${(tA/49.6).toFixed(0)}%${bo?', bị bỏ '+bo+' đoạn':''}.`;tJ=tA=0}
+      if(chay!==c)return;const t=performance.now(),r=mayNghe(e.data);$('dA').style.setProperty('--d',r.diem);tA+=performance.now()-t;if(r.trung)nhan(r.trung);
+      if(++k%62===0){D.giay+=5;luu();if(!doiGoi)$('tt').textContent=`Đang nghe được ${(D.giay/60).toFixed(0)} phút. Máy bận ${(tA/49.6).toFixed(0)}%${bo?', bị bỏ '+bo+' đoạn':''}.`;tA=0}
     }).catch(x=>ghi('lỗi: '+x.message)).finally(()=>cho--)};
     c.khoa=await navigator.wakeLock?.request('screen').catch(()=>null);
     ghi((tuDong?'tự chạy khi mở trang':'bắt đầu')+', micro '+c.ac.state);$('tt').textContent='Đang nghe…';$('bat').textContent='Dừng'
   }catch(e){ghi('không chạy được: '+e.message);tat()}}
-function tat(){const c=chay;chay=null;if(!c)return;c.mic?.getTracks().forEach(t=>t.stop());c.ac?.close();c.khoa?.release();$('bat').textContent='Bắt đầu';$('tt').textContent='Đã dừng.'}
-$('bat').onclick=()=>chay?tat():bat();
-$('xoa').onclick=()=>{D={J:0,A:0,giay:0,nk:[]};luu();ve()};
-$('nhuong').onclick=()=>{const K=window.SpeechRecognition||window.webkitSpeechRecognition;if(!K)return ghi('Chrome này không có phần nghe');const t0=Date.now();tat();const r=new K();let x='';r.lang='vi-VN';r.onaudiostart=()=>ghi('Chrome nhận micro sau '+(Date.now()-t0)+' ms, hãy nói một câu');r.onresult=e=>{x=e.results[0][0].transcript};r.onerror=e=>ghi('Chrome nghe lỗi: '+e.error);r.onend=()=>{ghi('Chrome nghe được: '+(x||'(không có gì)'));bat()};r.start()};
-ve();window.__thu={taoJarvis,taoVox};
+function tat(){const c=chay;chay=null;if(!c)return;c.mic?.getTracks().forEach(t=>t.stop());c.khoa?.release();$('bat').textContent='Bắt đầu';$('tt').textContent='Đã dừng.';return c.ac?.close().catch(()=>{})}
+$('bat').onclick=()=>{if(chrome)return;doiGoi=false;chay?tat():bat()};
+$('xoa').onclick=()=>{D={A:0,giay:0,nk:[]};luu();ve()};
+// giống robot thật: nghe thấy tên thì trả micro cho Chrome, Chrome nghe xong thì lại chờ gọi tên. Mỗi lúc chỉ một bên giữ micro
+async function chromeNghe(){
+  if(chrome)return;chrome=true;$('nhuong').disabled=$('bat').disabled=true;const t0=Date.now();await tat();
+  const r=new(window.SpeechRecognition||window.webkitSpeechRecognition)();let x='',het;
+  $('tt').textContent='Đợi Chrome…';r.lang='vi-VN';
+  r.onaudiostart=()=>{ghi('Chrome nhận micro sau '+(Date.now()-t0)+' ms');$('tt').textContent='NÓI ĐI!';navigator.vibrate?.(80)};
+  r.onresult=e=>{x=e.results[0][0].transcript};r.onerror=e=>ghi('Chrome nghe lỗi: '+e.error);
+  const xong=()=>{if(!chrome)return;clearTimeout(het);chrome=false;$('nhuong').disabled=$('bat').disabled=false;ghi('Chrome nghe được: '+(x||'(không có gì)'));bat()};
+  r.onend=xong;het=setTimeout(()=>{r.abort();setTimeout(xong,1000)},15000);
+  try{r.start()}catch(e){ghi('Chrome nghe lỗi: '+e.message);xong()}}
+$('nhuong').onclick=async()=>{if(!(window.SpeechRecognition||window.webkitSpeechRecognition))return ghi('Chrome này không có phần nghe');
+  if(chrome)return;await bat();if(!chay)return;doiGoi=true;$('tt').textContent='Gọi "Hey Assistant", máy rung hoặc hiện NÓI ĐI thì nói một câu.'};
+ve();window.__thu={nhan};
 if(D.nk.length)navigator.permissions?.query({name:'microphone'}).then(q=>{if(q.state==='granted')bat(true)}).catch(()=>{});
 </script></body></html>
