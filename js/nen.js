@@ -21,9 +21,6 @@ const VAI={
   tienganh:{ten:'Bạn học tiếng Anh',ma:'en-US',vai:'Bạn đang đóng vai người bạn luyện tiếng Anh. Nói tiếng Anh đơn giản, chậm, rõ, mỗi lượt một câu hỏi ngắn. Khi người học sai, sửa nhẹ nhàng và giải thích thật ngắn bằng tiếng Việt, rồi mời nói lại.'},
   kechuyen:{ten:'Người kể chuyện',vai:'Bạn đang đóng vai người kể chuyện cho trẻ nhỏ. Kể từng đoạn ngắn, giọng ấm áp, giàu hình ảnh, nội dung lành mạnh, thỉnh thoảng hỏi bé muốn chuyện đi tiếp thế nào.'},
   daubep:{ten:'Đầu bếp',vai:'Bạn đang đóng vai đầu bếp gia đình Việt. Gợi ý món từ nguyên liệu sẵn có, hướng dẫn từng bước một rồi đợi người nấu nói "xong" mới sang bước sau. Chủ động đề nghị hẹn giờ khi cần đun hoặc hầm.'}};
-const LAY=(k,m)=>{try{return JSON.parse(localStorage.getItem(k))||m}catch(e){return m}},CAT=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
-let NHAC=LAY('chatbox-nhac',[]),NHO=LAY('chatbox-nho',[]);
-let TOM=LAY('chatbox-tom',[]),DSACH=LAY('chatbox-dsach',{});   // tóm tắt các lần nói chuyện [{t,nd}], và các danh sách {tên:[mục]}
 // các bộ não AI cho đường tiết kiệm, dùng lần lượt từ trên xuống. Mục "gemini" dùng khóa C.khoa và MAU_CHU
 const HANG={openai:['OpenAI','https://api.openai.com/v1'],openrouter:['OpenRouter','https://openrouter.ai/api/v1'],groq:['Groq','https://api.groq.com/openai/v1'],deepseek:['DeepSeek','https://api.deepseek.com'],mistral:['Mistral','https://api.mistral.ai/v1'],xai:['xAI','https://api.x.ai/v1'],khac:['Tự nhập','']};
 const dcDung=d=>{try{const u=new URL(d);return !u.username&&!u.search&&!u.hash&&(u.protocol==='https:'||(u.protocol==='http:'&&/^(localhost|127\.0\.0\.1)$/.test(u.hostname)))}catch(e){return false}};

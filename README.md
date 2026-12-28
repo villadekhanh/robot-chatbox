@@ -13,6 +13,7 @@ Mở nhạc ra loa, đọc tin, báo ra điện thoại và giữ bản sao trí
 **Mã nguồn**
 - `index.html`: giao diện và danh sách tệp nạp; `js/`: mã, mỗi chức năng một tệp, không cần bước build.
 - Thêm công cụ cho AI: gọi `congCu(...)` trong tệp của chức năng đó, cách dùng ghi ở đầu `js/cong-cu.js`.
+- `dien-thoai.html`: trang điện thoại để thêm, sửa nhắc việc, danh sách, trí nhớ; cần máy chủ riêng để đồng bộ với robot.
 - `thu-goi.html`: trang thử gọi tên "Hey Assistant", dùng [VoxRT](https://github.com/VoxRT/voxrt-wake-word-browser).
 - `test/`: chạy bằng `node --test test/*.test.mjs`, không gọi mạng thật.
 

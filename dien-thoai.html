@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b0f1a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="referrer" content="no-referrer">
+<title>Sổ tay robot</title>
+<link rel="manifest" href="dien-thoai.webmanifest">
+<link rel="icon" href="icon-192.png">
+<style>
+:root{--nen:#0b0f1a;--the:#151b2a;--vien:#2a344a;--chu:#eef3fa;--mo:#a9b6ca;--mau:#5ce1ff;--vang:#ffc861;--do:#ff8f7d}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+body{margin:0;background:var(--nen);color:var(--chu);font:16px/1.45 system-ui,sans-serif;padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+main,header{max-width:560px;margin:0 auto;padding:0 16px}
+header{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding-top:calc(18px + env(safe-area-inset-top))}
+h1{font-size:24px;margin:0}
+#tt{font-size:13px;color:var(--mo);text-align:right}#tt.loi{color:var(--do)}
+h2{font-size:15px;color:var(--mo);font-weight:600;margin:24px 0 8px}
+ul{list-style:none;margin:0;padding:0}
+li{display:flex;align-items:center;gap:4px;background:var(--the);border-radius:14px;margin-bottom:8px;padding-left:14px}
+li>button:first-child,li>span{flex:1;min-width:0;text-align:left;padding:12px 0;overflow-wrap:anywhere}
+li small{display:block;color:var(--mo);font-size:13.5px}li small.qua{color:var(--vang)}
+button,input,select{font:inherit;color:inherit}
+button{background:none;border:0;cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--mau);outline-offset:2px}
+.xoa{width:48px;height:48px;color:var(--mo);font-size:22px;flex:none}
+.trong{color:var(--mo);padding:6px 0}
+form{display:grid;gap:12px;background:var(--the);border-radius:18px;padding:16px;margin-top:16px}
+label{display:grid;gap:5px;font-size:14px;color:var(--mo)}
+input,select{width:100%;min-height:48px;background:var(--nen);border:1px solid var(--vien);border-radius:12px;padding:0 12px;color:var(--chu);font-size:16px;color-scheme:dark}
+.hai{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.chinh{min-height:50px;border-radius:12px;background:var(--mau);color:#062029;font-weight:650}
+.phu{min-height:44px;color:var(--mau)}
+.thu{display:flex;gap:6px}.thu label{flex:1;display:block}.thu input{position:absolute;opacity:0;width:1px;min-height:0}
+.thu span{display:grid;place-items:center;height:44px;border:1px solid var(--vien);border-radius:10px;color:var(--chu)}
+.thu input:checked+span{background:var(--mau);color:#062029;border-color:var(--mau);font-weight:650}.thu input:focus-visible+span{outline:2px solid var(--mau);outline-offset:2px}
+label.o{display:flex;align-items:center;gap:10px;color:var(--chu);font-size:16px;min-height:44px}label.o input{width:22px;min-height:22px;accent-color:var(--mau)}
+.them{display:flex;gap:8px;margin-bottom:12px}.them input{flex:1;min-width:0}.them button{padding:0 18px}
+.bao{color:var(--do);font-size:14px;margin:0}
+nav{position:fixed;inset:auto 0 0;background:#0f1524;border-top:1px solid var(--vien);padding-bottom:env(safe-area-inset-bottom)}
+nav div{max-width:560px;margin:0 auto;display:flex}
+nav button{flex:1;min-height:60px;color:var(--mo);font-size:14px}nav button[aria-selected=true]{color:var(--mau);font-weight:650;box-shadow:inset 0 2px var(--mau)}
+</style>
+</head>
+<body>
+<header><h1>Sổ tay robot</h1><span id="tt" role="status"></span></header>
+<main>
+  <form id="noi" hidden>
+    <span>Nối với homelab một lần. Khóa chỉ lưu trên điện thoại này.</span>
+    <label>Địa chỉ cổng<input id="nDc" inputmode="url" autocapitalize="off" autocomplete="off" placeholder="https://…/v1" required></label>
+    <label>Khóa của điện thoại này<input id="nKhoa" type="password" autocomplete="off" required></label>
+    <p class="bao" id="nBao" hidden></p><button class="chinh">Nối</button>
+  </form>
+  <section id="t-nhac" hidden>
+    <form id="fNhac">
+      <label>Nhắc việc gì<input id="nd" maxlength="120" required placeholder="Ví dụ: uống thuốc"></label>
+      <label>Lặp lại<select id="k"><option value="">Một lần</option><option value="ngay">Mỗi ngày</option><option value="tuan">Hằng tuần</option><option value="thang">Hằng tháng</option><option value="nam">Hằng năm</option></select></label>
+      <div class="hai"><label id="oNgay">Ngày<input id="ngay" type="date"></label><label>Giờ<input id="gio" type="time" required></label></div>
+      <div class="thu" id="oThu" role="group" aria-label="Các thứ trong tuần"></div>
+      <label class="o" id="oAm"><input id="am" type="checkbox">Tính theo âm lịch</label>
+      <div class="hai" id="oThang"><label>Ngày trong tháng<input id="d" inputmode="numeric" placeholder="1, 15"></label><label id="oM">Tháng<input id="m" type="number" min="1" max="12"></label></div>
+      <label id="oTruoc">Báo trước mấy ngày<input id="truoc" type="number" min="0" max="30" value="0"></label>
+      <p class="bao" id="bNhac" hidden></p>
+      <button class="chinh" id="luuNhac">Thêm nhắc việc</button><button type="button" class="phu" id="thoi" hidden>Thôi sửa</button>
+    </form>
+    <h2>Đang chờ</h2><ul id="dsNhac"></ul>
+  </section>
+  <section id="t-ds" hidden>
+    <form id="fDs"><label>Danh sách<input id="dsTen" list="cacDs" maxlength="40" value="mua sắm" required autocapitalize="off"></label><datalist id="cacDs"></datalist>
+      <label>Thêm mục, cách nhau bằng dấu phẩy<input id="dsMuc" maxlength="400" required placeholder="sữa, trứng"></label><p class="bao" id="bDs" hidden></p><button class="chinh">Thêm</button></form>
+    <div id="dsDanh"></div>
+  </section>
+  <section id="t-nho" hidden>
+    <form id="fNho"><label>Dặn robot nhớ<input id="nho" maxlength="200" required placeholder="Tôi dị ứng tôm"></label><p class="bao" id="bNho" hidden></p><button class="chinh">Ghi nhớ</button></form>
+    <h2>Robot đang nhớ</h2><ul id="dsNho"></ul>
+    <h2>Các lần nói chuyện</h2><ul id="dsTom"></ul>
+    <button type="button" class="phu" id="ngat">Ngắt điện thoại này khỏi homelab</button>
+  </section>
+</main>
+<nav id="nav" role="tablist" hidden><div><button role="tab" data-t="nhac">Nhắc việc</button><button role="tab" data-t="ds">Danh sách</button><button role="tab" data-t="nho">Trí nhớ</button></div></nav>
+<script src="js/kho.js?v=2026122804"></script>
+<script src="js/lich.js?v=2026122804"></script>
+<script src="js/dong-bo.js?v=2026122804"></script>
+<script src="js/dien-thoai.js?v=2026122804"></script>
+</body>
+</html>
