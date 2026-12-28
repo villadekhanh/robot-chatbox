@@ -10,9 +10,11 @@ function dong(u,chu,phu,sua,xoa,qua){               // một dòng: chữ, chữ
   if(phu){const s=document.createElement('small');s.textContent=phu;if(qua)s.className='qua';a.append(s)}if(sua){a.type='button';a.onclick=sua}
   b.type='button';b.className='xoa';b.textContent='×';b.setAttribute('aria-label','Xóa '+chu);b.onclick=xoa;l.append(a,b);u.append(l)}
 function veUl(id,ds,trong,f){const u=$(id);u.textContent='';for(const x of ds)f(u,x);if(!ds.length){const p=document.createElement('li');p.className='trong';p.style.background='none';p.textContent=trong;u.append(p)}}
+function veDB(){const co=!!CONG;
+  $('tt').textContent=!co?'':LOI_DB.loi?LOI_DB.loi+', sẽ tự gửi sau':LOI_DB.luc?'Đã khớp với homelab':'Đang nối…';$('tt').className=LOI_DB.loi?'loi':'';}
 function ve(){
   const co=!!CONG;$('noi').hidden=co;$('nav').hidden=!co;for(const t of['nhac','ds','nho'])$('t-'+t).hidden=!co||t!==the;
-  $('tt').textContent=!co?'':LOI_DB.loi?LOI_DB.loi+', sẽ tự gửi sau':LOI_DB.luc?'Đã khớp với homelab':'Đang nối…';$('tt').className=LOI_DB.loi?'loi':'';
+  veDB();
   if(!co)return;
   for(const b of document.querySelectorAll('nav button'))b.setAttribute('aria-selected',b.dataset.t===the);
   veUl('dsNhac',NHAC,'Chưa có việc nào.',(u,x)=>{const qua=x.t<=Date.now();

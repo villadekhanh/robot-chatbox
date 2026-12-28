@@ -59,7 +59,7 @@ const congDB=()=>C.saoNha?nha()||null:null,baoDB=()=>!!coi();
 function sauDB(moi){                                // dữ liệu vừa đổi từ máy khác, hoặc vừa biết homelab có đồng bộ hay không
   if(dangReo&&!sauBao&&!$('bao').hidden&&(!NHAC.includes(dangReo)||dangReo.t>Date.now())){ghi('đã tắt chuông ở máy khác');dongBao()}
   if(moi)dongBo();dongHo();if(!$('cai').hidden){veDS();veDB()}}
-function veDB(){$('dbBao').textContent=!congDB()?'':LOI_DB.loi?LOI_DB.loi+'.':LOI_DB.luc?'Khớp với homelab lúc '+luc(LOI_DB.luc)+'.':''}
+function veDB(){$('dbBao').textContent=!congDB()?'':LOI_DB.loi?LOI_DB.loi+'.':LOI_DB.luc?'Khớp với homelab lúc '+luc(LOI_DB.luc)+'.':'Đang nối với homelab…'}
 setInterval(()=>{if(NHAC.length&&NHAC[0].t<=Date.now()&&($('bao').hidden||sauBao)){dangReo=NHAC[0];reoChuong(dangReo)}},1000);   // chạm tắt mới bỏ khỏi danh sách: tải lại trang giữa chừng vẫn reo tiếp
 
 const hetCham=t=>String(t).trim().replace(/[.!?…]+$/,'');

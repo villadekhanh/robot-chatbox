@@ -1,7 +1,7 @@
 // Đồng bộ hai chiều nhắc việc, trí nhớ, tóm tắt, danh sách với homelab. Dùng chung cho robot và trang điện thoại.
 'use strict';
 /* Không chen vào chỗ đang ghi dữ liệu: mỗi lượt so kho hiện tại với "bóng" (bản đã khớp với homelab lần trước), khác thì gửi.
-   Trang dùng tệp này phải khai: congDB() → {dc,khoa} hoặc null; baoDB() → có báo ra điện thoại không, undefined là không ý kiến; sauDB() vẽ lại.
+   Trang dùng tệp này phải khai: congDB() → {dc,khoa} hoặc null; baoDB() → có báo ra điện thoại không, undefined là không ý kiến; sauDB() vẽ lại dữ liệu; veDB() vẽ dòng trạng thái.
    Bóng: {doi: mã đời của homelab, tu: số thứ tự đã nhận, lech: giờ homelab trừ giờ máy, m: {mã: {l: loại, j: nội dung, luc}}} */
 const LOI_DB={dc:0,luc:0,loi:''};                   // luc: lần khớp gần nhất, để hiện cho người dùng
 let DB_OK=!!LAY('chatbox-bong',{}).doi;             // homelab này có đồng bộ được không
@@ -71,11 +71,11 @@ async function motLuot(cho){                        // trả về true nếu cò
   return!!kq.lai||gui.length>dot.length}
 const ngu=ms=>new Promise(r=>{const h=setTimeout(r,ms);ngu.day=()=>{clearTimeout(h);r()}});ngu.day=()=>{};
 async function vongDB(){                            // chạy tới khi trang bị che; có thay đổi ở nhà là nhận ngay, có thay đổi ở đây là gửi ngay
-  let hong=0;
+  let hong=0,dau=true;                              // lượt đầu không chờ tin mới, để biết ngay là đã khớp
   for(;;){
     if(document.hidden)return;
     if(!congDB()){await ngu(5000);continue}
-    try{const con=await motLuot(25);hong=0;if(!con)await ngu(150)}
+    try{const con=await motLuot(dau?0:25);hong=0;dau=false;veDB();if(!con)await ngu(150)}
     catch(e){
       if(e.name==='AbortError')continue;             // có thay đổi ở đây nên thôi chờ
       if(e.ma===404){if(DB_OK){DB_OK=false;CAT('chatbox-bong',{});sauDB(true)}LOI_DB.loi='Cổng homelab chưa có đồng bộ';await ngu(600000);continue}
