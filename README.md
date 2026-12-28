@@ -1,0 +1,18 @@
+# Robot-Chatbox
+
+Biến điện thoại Android cũ thành robot để bàn nói tiếng Việt: trò chuyện, nhắc việc theo dương lịch và âm lịch, danh sách mua sắm, thời tiết, tin tức, đồng hồ. Chỉ là một trang web, không cần cài ứng dụng.
+
+**Dùng thử:** mở https://villadekhanh.github.io/robot-chatbox/ bằng Chrome, chạm biểu tượng cài đặt, nhập khóa Gemini lấy ở aistudio.google.com, bấm Lưu rồi chạm vào mặt robot. Khóa chỉ nằm trong trình duyệt của bạn.
+
+**Hai cách nói chuyện**
+- Gemini Live: nói trực tiếp, giọng tự nhiên.
+- Tiết kiệm: Chrome nghe, AI trả lời bằng chữ, máy đọc. Dùng được Gemini hoặc dịch vụ nào theo dạng OpenAI; hãng này lỗi thì tự sang hãng kế.
+
+Mở nhạc ra loa, đọc tin, báo ra điện thoại và giữ bản sao trí nhớ cần một máy chủ riêng, không nằm trong repo này.
+
+**Mã nguồn**
+- `index.html`: toàn bộ robot, không cần bước build.
+- `thu-goi.html`: trang thử gọi tên "Hey Assistant", dùng [VoxRT](https://github.com/VoxRT/voxrt-wake-word-browser).
+- `test/`: chạy bằng `node --test test/*.test.mjs`, không gọi mạng thật.
+
+Mỗi bản mới phải tăng `PHIEN_BAN` trong `index.html`; robot đang mở sẽ tự cập nhật.
