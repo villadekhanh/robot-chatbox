@@ -25,29 +25,36 @@ function choDongY(p,k){
 const hoiDongY=p=>{const c=p.choXN;if(!c||!c.moi)return'';c.moi=false;return c.cau};   // robot tự đọc, không để AI nói lại theo ý nó
 async function guiDongY(p){
   const c=p.choXN,n=nha();p.choXN=null;if(!n||Date.now()-c.t>120000)return{loi:'Việc này chờ lâu quá nên đã bỏ, nói lại giúp nhé.'};
-  try{const r=await goiNha(n,'/xac-nhan',{ma:c.ma});if(!r.ok)throw 0;const k=await r.json();ghi('đồng ý việc của nhà');if(typeof k.ma==='number'){CAT('chatbox-viec-bot',[...LAY('chatbox-viec-bot',[]),{ma:k.ma}].slice(-20))}return k}
+  try{const r=await goiNha(n,'/xac-nhan',{ma:c.ma});if(!r.ok)throw 0;const k=await r.json();ghi('đồng ý việc của nhà');if(typeof k.ma==='number'){CAT('chatbox-viec-bot',[...LAY('chatbox-viec-bot',[]),{ma:k.ma,t:Date.now()}].slice(-20))}return k}
   catch(e){return{loi:'Homelab không trả lời, chưa rõ việc đã giao chưa. Hỏi lại xem bot đang làm gì nhé.'}}}
 async function traLoiDongY(p,cau){                  // đường tiết kiệm: trả về câu robot nói, '' là để AI lo
   const c=p.choXN;if(!c)return'';
   if(dongY(cau)){const k=await guiDongY(p);return k.loi||k.noi||'Xong rồi nhé.'}
   p.choXN=null;return tuChoi(cau)&&Date.now()-c.t<120000?'Vâng, bỏ việc đó nhé.':''}
 // ---------- bot làm xong thì robot tự đọc: lúc rảnh, không đọc ban đêm ----------
-let dangXemBot=false,BOT_NOI=[];
+let dangXemBot=false,BOT_NOI=[],xemBotLuc=0;
 async function xemViecBot(){
-  const ds=LAY('chatbox-viec-bot',[]),n=nha();if(!n||!ds.length||dangXemBot||document.hidden)return;dangXemBot=true;
+  const ds=LAY('chatbox-viec-bot',[]),n=nha();if(!n||!ds.length||dangXemBot||document.hidden)return;
+  if(!ds.some(x=>Date.now()-x.t<180000)&&Date.now()-xemBotLuc<10000)return;xemBotLuc=Date.now();dangXemBot=true;   // việc vừa giao thì hỏi dày, việc lâu thì thưa
   try{const r=await goiNha(n,'/viec-bot',{ma:ds.map(x=>x.ma)});if(!r.ok)return;const kq=(await r.json()).viec||[],nho=x=>LAY('chatbox-viec-bot',[]).find(y=>y.ma===x.ma);
     BOT_NOI=kq.filter(x=>x.tt==='xong'||x.tt==='loi'||x.tt==='mat'||(x.tt==='duyet'&&!(nho(x)||{}).duyet));
     const het=BOT_NOI.filter(x=>!x.noi).map(x=>x.ma);if(het.length){CAT('chatbox-viec-bot',LAY('chatbox-viec-bot',[]).filter(x=>!het.includes(x.ma)));BOT_NOI=BOT_NOI.filter(x=>x.noi)}
     docViecBot()}catch(e){}finally{dangXemBot=false}}
 function docViecBot(){
+  if(P&&BOT_NOI.length&&P.chu&&P.tai&&!P.tai.coTieng&&!P.choXN){try{P.tai.abort()}catch(e){}return}   // đang nghe mà chưa ai nói: ngừng nghe, docBotGiuaChung đọc rồi nghe tiếp
   const g=new Date().getHours();if(!BOT_NOI.length||P||dangTin||g<6||g>=22||document.hidden||!$('cai').hidden||!$('bao').hidden)return;
+  docTo(layBotNoi(),'Bot có kết quả','hết kết quả của bot')}
+function docBotGiuaChung(p){
+  if(!BOT_NOI.length||p.choXN)return false;
+  p.trong=0;const d=p.doc=taoDoc(p);d.phat(layBotNoi());d.het();return true}
+function layBotNoi(){
   const ds=BOT_NOI;BOT_NOI=[];ghi('đọc kết quả của bot');
   CAT('chatbox-viec-bot',LAY('chatbox-viec-bot',[]).flatMap(y=>{const x=ds.find(z=>z.ma===y.ma);return!x?[y]:x.tt==='duyet'?[{...y,duyet:1}]:[]}));
-  docTo(ds.map(x=>x.noi).join(' '),'Bot có kết quả','hết kết quả của bot')}
+  return ds.map(x=>x.noi).join(' ')}
 async function layCongCu(){
   const n=nha();if(!n){nhanCongCu([]);return}
   try{const r=await fetch(n.dc+'/cong-cu',{headers:{Authorization:'Bearer '+n.khoa},referrerPolicy:'no-referrer',cache:'no-store',signal:AbortSignal.timeout(10000)});
     if(r.status===404){CAT('chatbox-cong-cu',[]);nhanCongCu([]);return}if(!r.ok)return;
     const ds=(await r.json()).cong_cu;if(JSON.stringify(ds)===JSON.stringify(LAY('chatbox-cong-cu',[])))return;
     CAT('chatbox-cong-cu',ds);if(!P)nhanCongCu(ds)}catch(e){}}   // mất mạng thì giữ danh sách lần trước
-nhanCongCu(LAY('chatbox-cong-cu',[]));setInterval(xemViecBot,10000);setInterval(()=>{if(!P){nhanCongCu(LAY('chatbox-cong-cu',[]));layCongCu()}},3600000);
+nhanCongCu(LAY('chatbox-cong-cu',[]));setInterval(xemViecBot,2500);setInterval(()=>{if(!P){nhanCongCu(LAY('chatbox-cong-cu',[]));layCongCu()}},3600000);

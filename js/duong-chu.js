@@ -12,7 +12,7 @@ function nghe(p){
   if(P!==p||p.tai)return;
   const K=window.SpeechRecognition||window.webkitSpeechRecognition,t=p.tai=new K();let cau='';
   t.lang=(VAI[C.vai]||{}).ma||'vi-VN';t.interimResults=true;
-  t.onresult=e=>{moMic();let x='';for(const q of e.results){x+=q[0].transcript;if(q.isFinal)cau=x}if(x.trim())noi('“'+x.trim().slice(-180)+'”')};
+  t.onresult=e=>{t.coTieng=true;moMic();let x='';for(const q of e.results){x+=q[0].transcript;if(q.isFinal)cau=x}if(x.trim())noi('“'+x.trim().slice(-180)+'”')};
   t.onerror=e=>{
     if(e.error==='not-allowed'||e.error==='service-not-allowed'){p.tai=null;dung('Chưa được phép dùng micro. Hãy cho phép trong cài đặt trang của Chrome.');return}
     if(e.error!=='no-speech'&&e.error!=='aborted'){ghi('nghe lỗi: '+e.error);p.loiNghe++}
@@ -21,12 +21,13 @@ function nghe(p){
     if(P!==p||p.tai!==t)return;p.tai=null;cau=cau.trim();
     if(cau){p.trong=0;p.loiNghe=0;traLoi(p,cau);return}
     if(p.loiNghe>3)return dung(navigator.onLine?'Máy không nghe được lúc này. Chạm để thử lại.':'Máy đang mất mạng Wi-Fi.');
+    if(docBotGiuaChung(p))return;
     dem('nghe_trong');if(++p.trong>=3)return dung('','im lặng lâu');  // mỗi lượt nghe Chrome kêu một tiếng, nên không nghe mãi
     setTimeout(()=>nghe(p),300);
   };
   // Chrome mất cỡ một giây mới mở micro: chỉ báo đang nghe khi micro mở thật, kẻo người dùng nói sớm bị mất chữ đầu
   const moMic=()=>{if(P===p&&p.tai===t&&document.body.dataset.s!=='nghe'){trangThai('nghe');noi('Nói đi, '+C.ten+' đang nghe…')}};
-  const t0=Date.now();t.onaudiostart=()=>{dem('mo_mic',Date.now()-t0);moMic()};t.onspeechstart=moMic;trangThai('noi_mang');noi('Đợi chút…');
+  const t0=Date.now();t.onaudiostart=()=>{dem('mo_mic',Date.now()-t0);moMic()};t.onspeechstart=()=>{t.coTieng=true;moMic()};trangThai('noi_mang');noi('Đợi chút…');
   try{t.start()}catch(e){p.tai=null;p.loiNghe++;if(p.loiNghe>3)dung('Máy không nghe được lúc này. Chạm để thử lại.');else setTimeout(()=>nghe(p),600)}
 }
 const KHONG_MANG='\nHiện không tra cứu được trên mạng. Ngoài các công cụ đã có, hỏi điều mới xảy ra hay giá cả thì nói thẳng là chưa tra được, đừng đoán.';
