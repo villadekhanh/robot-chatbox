@@ -47,13 +47,14 @@ async function motLuot(cho){                        // trả về true nếu cò
     for(const[ma,x]of co){const s=b.m[ma];if(!s||s.j!==x.j)gui.push({ma,loai:x.l,luc:Math.max(nay,s?s.luc+1:0),nd:x.l==='nhac'?toiNhac(x.n):x.n})}
     for(const ma in b.m)if(!co.has(ma))gui.push({ma,loai:b.m[ma].l,luc:Math.max(nay,b.m[ma].luc+1),nd:null})}
   const dot=gui.slice(0,200),daGui=new Map(dot.map(x=>[x.ma,x.nd===null?null:co.get(x.ma).j])),bao=baoDB();
-  const c=new AbortController(),h=setTimeout(()=>c.abort(),40000);if(!dot.length)choDB=c;
+  let het=false;const c=new AbortController(),h=setTimeout(()=>{het=true;c.abort()},40000);if(!dot.length)choDB=c;
   let kq;try{
     const r=await fetch(n.dc+'/dong-bo',{method:'POST',signal:c.signal,referrerPolicy:'no-referrer',cache:'no-store',headers:{'Content-Type':'application/json',Authorization:'Bearer '+n.khoa},
       body:JSON.stringify({may:MAY,doi:b.doi,tu:b.tu,muc:dot,cho:dot.length||!b.doi?0:cho,...(bao===undefined?{}:{bao})})});
     if(!r.ok)throw Object.assign(Error('HTTP '+r.status),{ma:r.status});kq=await r.json();
     if(!Array.isArray(kq.muc)||typeof kq.doi!=='string')throw Error('homelab trả lời lạ')
-  }finally{clearTimeout(h);choDB=null}
+  }catch(e){throw het?Error('chờ quá lâu'):e}
+  finally{clearTimeout(h);choDB=null}
   napKho();const giu=dangCo();let ve=false;          // giu: kho lúc này, có thể vừa đổi trong khi chờ mạng
   if(kq.lai){                                        // homelab chưa nhận gì của lượt này
     daGui.clear();const con=new Set(kq.muc.map(x=>x.ma));
@@ -69,10 +70,11 @@ async function motLuot(cho){                        // trả về true nếu cò
   LOI_DB.luc=Date.now();LOI_DB.loi='';const moi=!DB_OK;DB_OK=true;if(ve||moi)sauDB(moi);
   return!!kq.lai||gui.length>dot.length}
 const ngu=ms=>new Promise(r=>{const h=setTimeout(r,ms);ngu.day=()=>{clearTimeout(h);r()}});ngu.day=()=>{};
-async function vongDB(){                            // chạy suốt; có thay đổi ở nhà là nhận ngay, có thay đổi ở đây là gửi ngay
+async function vongDB(){                            // chạy tới khi trang bị che; có thay đổi ở nhà là nhận ngay, có thay đổi ở đây là gửi ngay
   let hong=0;
   for(;;){
-    if(document.hidden||!congDB()){await ngu(5000);continue}
+    if(document.hidden)return;
+    if(!congDB()){await ngu(5000);continue}
     try{const con=await motLuot(25);hong=0;if(!con)await ngu(150)}
     catch(e){
       if(e.name==='AbortError')continue;             // có thay đổi ở đây nên thôi chờ
@@ -80,9 +82,10 @@ async function vongDB(){                            // chạy suốt; có thay �
       LOI_DB.loi=e.ma===401||e.ma===403?'Khóa không đúng hoặc đã bị bỏ':e.ma?'Homelab báo lỗi '+e.ma:'Chưa nối được với homelab';
       if(!hong&&typeof ghi==='function')ghi('chưa đồng bộ được: '+(e.message||e));sauDB(false);
       await ngu(Math.min(5000*2**hong++,60000))}}}
-function chayDB(){                                  // hai thẻ cùng mở thì chỉ một thẻ đồng bộ, thẻ kia đọc lại kho
+function chayDB(){                                  // nhiều thẻ cùng mở thì chỉ thẻ đang xem đồng bộ. Thẻ bị che phải nhả khóa ngay, kẻo thẻ đang xem chờ mãi
   if(!navigator.locks)return;
+  let dang=false;const giu=()=>{if(dang||document.hidden)return;dang=true;navigator.locks.request('chatbox-dong-bo-2',vongDB).catch(()=>{}).then(()=>{dang=false;setTimeout(giu,500)})};
   coDoi=()=>{if(choDB)choDB.abort()};
   addEventListener('storage',e=>{if(KHO_DB[e.key]){napKho();coDoi();sauDB(false)}});
-  addEventListener('online',()=>ngu.day());document.addEventListener('visibilitychange',()=>{if(!document.hidden)ngu.day()});
-  navigator.locks.request('chatbox-dong-bo',vongDB)}
+  addEventListener('online',()=>ngu.day());document.addEventListener('visibilitychange',()=>{if(document.hidden)coDoi();ngu.day();giu()});
+  giu()}
