@@ -17,12 +17,13 @@ const nhan=diem=>{D.A++;ghi('Hey Assistant '+diem.toFixed(2));const o=$('oA');o.
 const THU=`registerProcessor('thu',class extends AudioWorkletProcessor{constructor(){super();this.b=new Int16Array(1280);this.n=0}
 process(i){const c=i[0][0];if(c)for(let k=0;k<c.length;k++){this.b[this.n++]=Math.max(-1,Math.min(1,c[k]))*32767;if(this.n===1280){this.port.postMessage(this.b.slice());this.n=0}}return true}})`;
 export async function taoVox(){const v=await import(VOX+'voxrt-wake-word-browser.js');await v.default();const e=v.WakeWordEngine.fromBytes(new Uint8Array(await(await fetch(VOX+'voxrt_wake_word.vxrt')).arrayBuffer()));
-  return b=>{const ds=e.pushPcmI16(b);return{diem:e.currentScore(),trung:ds.length>0&&ds[0].score}}}
+  let nghi=0;   // cửa sổ nghe dài 2 giây: nhận xong thì xóa âm cũ và nghỉ 2,5 giây (31 khối 80 ms), để một lần gọi không bị đếm hai
+  const nghe=b=>{if(nghi>0){nghi--;return{diem:0,trung:false}}const ds=e.pushPcmI16(b),diem=e.currentScore(),trung=ds.length>0&&ds[0].score;if(trung){e.reset();nghi=31}return{diem,trung}};nghe.xoa=()=>{e.reset();nghi=0};return nghe}
 let mayNghe=null,doiGoi=false,chrome=false;
 async function bat(tuDong){
   if(chay||chrome)return;const c=chay={};$('tt').textContent='Đang nạp…';
   try{
-    mayNghe=mayNghe||await taoVox();
+    mayNghe=mayNghe||await taoVox();mayNghe.xoa();
     c.mic=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
     c.ac=new AudioContext({sampleRate:16000});c.ac.resume();const u=URL.createObjectURL(new Blob([THU],{type:'text/javascript'}));await c.ac.audioWorklet.addModule(u);
     const n=new AudioWorkletNode(c.ac,'thu',{numberOfOutputs:0});c.ac.createMediaStreamSource(c.mic).connect(n);
@@ -49,6 +50,6 @@ async function chromeNghe(){
   try{r.start()}catch(e){ghi('Chrome nghe lỗi: '+e.message);xong()}}
 $('nhuong').onclick=async()=>{if(!(window.SpeechRecognition||window.webkitSpeechRecognition))return ghi('Chrome này không có phần nghe');
   if(chrome)return;await bat();if(!chay)return;doiGoi=true;$('tt').textContent='Gọi "Hey Assistant", máy rung hoặc hiện NÓI ĐI thì nói một câu.'};
-ve();window.__thu={nhan};
+ve();window.__thu={nhan,taoVox};
 if(D.nk.length)navigator.permissions?.query({name:'microphone'}).then(q=>{if(q.state==='granted')bat(true)}).catch(()=>{});
 </script></body></html>
