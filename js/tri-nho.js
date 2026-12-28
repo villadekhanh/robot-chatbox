@@ -46,7 +46,7 @@ async function danhSach(a){                         // công cụ danh_sach
   const co=Object.keys(DSACH).find(k=>k===ten)||Object.keys(DSACH).find(k=>k.includes(ten)||ten.includes(k)),k=co||ten,ds=co?DSACH[co]:[],thap=x=>x.toLowerCase(),luu=()=>CAT('chatbox-dsach',DSACH);
   switch(a.lenh){
     case'them':{if(!muc.length)return{loi:'Chưa nói thêm gì'};if(!co&&Object.keys(DSACH).length>=10)return{loi:'Đã có quá nhiều danh sách'};
-      const moi=muc.filter(x=>!ds.some(y=>thap(y)===thap(x)));if(ds.length+moi.length>60)return{loi:'Danh sách đầy'};DSACH[k]=[...ds,...moi];luu();return{danh_sach:k,da_them:muc,dang_co:DSACH[k]}}
+      const moi=muc.filter(x=>!ds.some(y=>thap(y)===thap(x)));if(ds.length+moi.length>60)return{loi:'Danh sách đầy'};DSACH[k]=[...ds,...moi];luu();const san=muc.filter(x=>!moi.includes(x));return{danh_sach:k,...(moi.length?{da_them:moi}:{}),...(san.length?{co_san:san}:{}),dang_co:DSACH[k]}}
     case'xem':return co?{danh_sach:k,dang_co:ds}:{cac_danh_sach:DSACH};
     case'xoa':{if(!co)return{loi:'Không có danh sách này'};if(!muc.length){delete DSACH[k];luu();return{danh_sach:k,da_xoa:'tất cả'}}
       const bo=ds.filter(x=>muc.some(y=>thap(x)===thap(y))),b2=bo.length?bo:ds.filter(x=>muc.some(y=>thap(x).includes(thap(y))));if(!b2.length)return{loi:'Trong danh sách không có mục này',dang_co:ds};
@@ -71,7 +71,7 @@ congCu({chay:()=>({cac_lan_noi_chuyen:TOM.map(x=>({ngay:luc(x.t),tom_tat:x.nd}))
   'chuyen_cu','Tóm tắt các lần nói chuyện trước, khi người dùng hỏi hôm trước đã nói gì');
 congCu({chay:a=>danhSach(a),
   dap:(a,k)=>{const l=x=>Array.isArray(x)?x.join(', '):x;
-    return a.lenh==='them'&&k.da_them?`Đã thêm ${l(k.da_them)} vào danh sách ${k.danh_sach}.`:a.lenh==='xoa'&&k.da_xoa?`Đã xóa ${l(k.da_xoa)} khỏi danh sách ${k.danh_sach}.`:a.lenh==='gui'&&!k.loi?'Đã gửi ra điện thoại rồi nhé.':''}},
+    return a.lenh==='them'&&(k.da_them||k.co_san)?[k.da_them&&`Đã thêm ${l(k.da_them)} vào danh sách ${k.danh_sach}.`,k.co_san&&`${l(k.co_san)[0].toUpperCase()+l(k.co_san).slice(1)} có trong danh sách ${k.danh_sach} rồi.`].filter(Boolean).join(' '):a.lenh==='xoa'&&k.da_xoa?`Đã xóa ${l(k.da_xoa)} khỏi danh sách ${k.danh_sach}.`:a.lenh==='gui'&&!k.loi?'Đã gửi ra điện thoại rồi nhé.':''}},
   'danh_sach','Danh sách mua sắm, việc cần làm hoặc danh sách khác. Không dùng để nhắc theo giờ',{
     lenh:{type:'STRING',enum:['them','xem','xoa','gui'],description:'gui: gửi danh sách ra điện thoại của người dùng; xoa mà không có muc là xóa cả danh sách'},
     ten:chu_('Tên danh sách, ví dụ "mua sắm" hoặc "việc cần làm"'),muc:{type:'ARRAY',items:{type:'STRING'},description:'Các mục cần thêm hoặc xóa'}},['lenh','ten']);

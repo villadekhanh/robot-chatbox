@@ -22,20 +22,22 @@ function loiBanTin(w,ds){
   return o.join(' ');
 }
 let dangTin=false;
+function docTo(loi,tua,vi,lai){                      // robot tự lên tiếng một đoạn rồi nghỉ; Chrome chặn tiếng thì mời chạm để nghe
+  clearTimeout(hen);const p=P={chu:true,san:true,nguon:new Set(),lich:[],cu:Date.now(),phu:'',xongLuot:true,ketThuc:true,vi,ws:{readyState:1,close(){},send(){}}};
+  p.sau=()=>{if(p.biChan)moiNghe(tua,lai||(()=>docTo(loi,tua,vi)))};giuSang();nhacNho(true);
+  const d=p.doc=taoDoc(p);d.phat(loi);d.het()}
 async function docBanTin(){
   if(P||dangTin)return;dangTin=true;
   try{
     ghi('bản tin');
     const[w,ds]=await Promise.all([thoiTiet('').catch(()=>null),layTin(true).catch(e=>{ghi('không lấy được tin: '+(e.message||e));return null})]);
     if(P||!$('bao').hidden)return;                  // người dùng đã bắt đầu nói chuyện, hoặc chuông nhắc đang reo
-    clearTimeout(hen);const p=P={chu:true,san:true,nguon:new Set(),lich:[],cu:Date.now(),phu:'',xongLuot:true,ketThuc:true,vi:'hết bản tin',ws:{readyState:1,close(){},send(){}}};
-    p.sau=()=>{if(p.biChan)moiNghe()};giuSang();nhacNho(true);
-    const d=p.doc=taoDoc(p);d.phat(loiBanTin(w,ds));d.het();
+    docTo(loiBanTin(w,ds),'Bản tin sáng đã sẵn sàng','hết bản tin',()=>docBanTin());
   }finally{dangTin=false}
 }
-function moiNghe(){                                 // Chrome chưa cho phát tiếng vì từ lúc mở trang chưa ai chạm
-  ghi('Chrome chặn tiếng, chờ chạm');$('baoGio').textContent=luc(Date.now());$('baoChu').textContent='Bản tin sáng đã sẵn sàng';$('baoDuoi').textContent='Chạm để nghe';$('bao').hidden=false;
-  const f=sauBao=()=>docBanTin();setTimeout(()=>{if(sauBao===f){sauBao=null;$('bao').hidden=true}},7200000)}
+function moiNghe(tua='Bản tin sáng đã sẵn sàng',lam=docBanTin){                                 // Chrome chưa cho phát tiếng vì từ lúc mở trang chưa ai chạm
+  ghi('Chrome chặn tiếng, chờ chạm');$('baoGio').textContent=luc(Date.now());$('baoChu').textContent=tua;$('baoDuoi').textContent='Chạm để nghe';$('bao').hidden=false;
+  const f=sauBao=()=>lam();setTimeout(()=>{if(sauBao===f){sauBao=null;$('bao').hidden=true}},7200000)}
 function xetTin(){                                  // mỗi ngày một lần; mở trang muộn trong vòng 30 phút vẫn đọc
   if(!C.tinBat||P||dangTin||document.hidden||!$('cai').hidden||!$('bao').hidden)return;
   const d=new Date(),[h,m]=C.tinGio.split(':').map(Number),tre=d.getHours()*60+d.getMinutes()-h*60-m,nay=d.toDateString();

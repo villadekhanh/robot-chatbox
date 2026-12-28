@@ -157,6 +157,7 @@ async function traLoi(p,cau){
   const catLich=()=>{while(p.lich.length>24||(p.lich.length&&!(p.lich[0].role==='user'&&p.lich[0].parts[0].text)))p.lich.shift()};
   robotVua(p);keLai(p,'Người dùng',cau);p.t0=Date.now();trangThai('nghi');ngheSai(cau);p.lich.push({role:'user',parts:[{text:cau},...anh()]});
   try{
+    const y=await traLoiDongY(p,cau);if(P!==p)return;if(y){p.lich.push({role:'model',parts:[{text:y}]});catLich();d.cap(y,true);return d.het()}
     for(let i=0;i<5;i++){
       if(d.tat){p.lich.push({role:'model',parts:[{text:'…'}]});return catLich()}   // người dùng đã chạm để ngừng
       d.gui=0;const n=await goiChu(p,d);if(P!==p)return;
@@ -174,7 +175,7 @@ async function traLoi(p,cau){
         else try{k=await chay(p,f.name,a)}catch(e){k={loi:'Không lấy được dữ liệu lúc này'}}
         ghi(f.name+(k.loi?' lỗi: '+k.loi:''));return{functionResponse:{...(f.id?{id:f.id}:{}),name:f.name,response:k}}}));
       if(P!==p)return;
-      const xn=i?'':xacNhan(cau,ds,kq);
+      const xn=hoiDongY(p)||(i?'':xacNhan(cau,ds,kq));
       if(xn){p.lich.push({role:'user',parts:kq},{role:'model',parts:[{text:xn}]});catLich();d.gui=0;d.cap(xn,true);return d.het()}
       p.lich.push({role:'user',parts:[...kq,...(ds.some(f=>f.name==='mo_camera')?anh():[])]});
     }

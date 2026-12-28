@@ -6,14 +6,48 @@ function nhanCongCu(ds){
   for(const x of Array.isArray(ds)?ds.slice(0,30):[]){
     if(!x||!/^[a-z][a-z0-9_]{2,40}$/.test(x.ten)||Object.hasOwn(CU,x.ten)||typeof x.mo_ta!=='string')continue;
     const ts=x.tham_so&&Object.keys(x.tham_so).length?x.tham_so:null;
-    congCu({chay:async a=>{const n=nha();if(!n)return{loi:'Chưa nối với homelab'};
+    congCu({chay:async(a,p)=>{const n=nha();if(!n)return{loi:'Chưa nối với homelab'};
       let r;try{r=await goiNha(n,'/cong-cu/'+x.ten,a||{})}catch(e){return{loi:'Homelab không trả lời, có thể đang tắt'}}
-      return r.ok?await r.json():{loi:'Homelab chưa làm được việc này'}}},x.ten,x.mo_ta.slice(0,500),ts,ts?(x.bat_buoc||[]):undefined);
-    NHA_CO.push(x.ten)}}
+      return r.ok?choDongY(p,await r.json()):{loi:'Homelab chưa làm được việc này'}}},x.ten,x.mo_ta.slice(0,500),ts,ts?(x.bat_buoc||[]):undefined);
+    NHA_CO.push(x.ten)}
+  if(!CU.dong_y_viec&&ds&&Array.isArray(ds)&&ds.some(x=>x&&x.xac_nhan&&NHA_CO.includes(x.ten))){
+    congCu({chay:(a,p)=>{const c=p.choXN;if(!c)return{loi:'Không có việc nào đang chờ đồng ý'};
+      return p.chu||!dongY(p.cauDay)?{loi:'Chưa nghe người dùng đồng ý rõ ràng, việc chưa được giao. Hỏi lại một câu ngắn'}:guiDongY(p)}},
+      'dong_y_viec','Gọi ngay khi người dùng vừa đồng ý với câu hỏi xác nhận của robot');NHA_CO.push('dong_y_viec')}}
+// ---------- việc phải được người dùng gật đầu: homelab giữ sẵn việc, mã nằm ở đây chứ không đưa cho AI ----------
+const CO_Y=/(?:^| )(?:ừ|ừm|ờ|vâng|dạ|đúng|đồng ý|ok|okay|oke|ô kê|được|có|chuẩn|phải|chính xác|giao đi|làm đi|gửi đi|duyệt)(?= |$)/u,THUA_Y=new Set('ừ ừm ờ à vâng dạ đúng đồng ý ok okay oke ô kê được có chuẩn phải chính xác giao làm gửi duyệt đi rồi luôn nhé nha nhá ạ em anh chị vậy đó cứ thế'.split(' '));
+const cauTron=t=>String(t||'').normalize('NFC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+const dongY=t=>{const x=cauTron(t);return CO_Y.test(x)&&x.split(' ').every(w=>THUA_Y.has(w))};   // cả câu chỉ gồm lời đồng ý; còn ý khác thì không tính
+const tuChoi=t=>/^(?:thôi|không|khoan|hủy|đừng|bỏ)(?: (?:thôi|không|khoan|hủy|đừng|bỏ|đi|giao|làm|nữa|cần|đồng|ý|nhé|em|ạ|đã|rồi))*$/u.test(cauTron(t));
+function choDongY(p,k){
+  const x=k&&k.xac_nhan;if(!x||typeof x.ma!=='string'||typeof x.cau!=='string')return k;
+  p.choXN={ma:x.ma,cau:x.cau,t:Date.now(),moi:true};return{chua_giao:true,doc_nguyen_van:x.cau,dan:'Đọc nguyên văn câu này rồi chờ người dùng trả lời. Việc chưa được giao; người dùng sửa ý thì gọi lại công cụ với nội dung mới'}}
+const hoiDongY=p=>{const c=p.choXN;if(!c||!c.moi)return'';c.moi=false;return c.cau};   // robot tự đọc, không để AI nói lại theo ý nó
+async function guiDongY(p){
+  const c=p.choXN,n=nha();p.choXN=null;if(!n||Date.now()-c.t>120000)return{loi:'Việc này chờ lâu quá nên đã bỏ, nói lại giúp nhé.'};
+  try{const r=await goiNha(n,'/xac-nhan',{ma:c.ma});if(!r.ok)throw 0;const k=await r.json();ghi('đồng ý việc của nhà');if(typeof k.ma==='number'){CAT('chatbox-viec-bot',[...LAY('chatbox-viec-bot',[]),{ma:k.ma}].slice(-20))}return k}
+  catch(e){return{loi:'Homelab không trả lời, chưa rõ việc đã giao chưa. Hỏi lại xem bot đang làm gì nhé.'}}}
+async function traLoiDongY(p,cau){                  // đường tiết kiệm: trả về câu robot nói, '' là để AI lo
+  const c=p.choXN;if(!c)return'';
+  if(dongY(cau)){const k=await guiDongY(p);return k.loi||k.noi||'Xong rồi nhé.'}
+  p.choXN=null;return tuChoi(cau)&&Date.now()-c.t<120000?'Vâng, bỏ việc đó nhé.':''}
+// ---------- bot làm xong thì robot tự đọc: lúc rảnh, không đọc ban đêm ----------
+let dangXemBot=false,BOT_NOI=[];
+async function xemViecBot(){
+  const ds=LAY('chatbox-viec-bot',[]),n=nha();if(!n||!ds.length||dangXemBot||document.hidden)return;dangXemBot=true;
+  try{const r=await goiNha(n,'/viec-bot',{ma:ds.map(x=>x.ma)});if(!r.ok)return;const kq=(await r.json()).viec||[],nho=x=>LAY('chatbox-viec-bot',[]).find(y=>y.ma===x.ma);
+    BOT_NOI=kq.filter(x=>x.tt==='xong'||x.tt==='loi'||x.tt==='mat'||(x.tt==='duyet'&&!(nho(x)||{}).duyet));
+    const het=BOT_NOI.filter(x=>!x.noi).map(x=>x.ma);if(het.length){CAT('chatbox-viec-bot',LAY('chatbox-viec-bot',[]).filter(x=>!het.includes(x.ma)));BOT_NOI=BOT_NOI.filter(x=>x.noi)}
+    docViecBot()}catch(e){}finally{dangXemBot=false}}
+function docViecBot(){
+  const g=new Date().getHours();if(!BOT_NOI.length||P||dangTin||g<6||g>=22||document.hidden||!$('cai').hidden||!$('bao').hidden)return;
+  const ds=BOT_NOI;BOT_NOI=[];ghi('đọc kết quả của bot');
+  CAT('chatbox-viec-bot',LAY('chatbox-viec-bot',[]).flatMap(y=>{const x=ds.find(z=>z.ma===y.ma);return!x?[y]:x.tt==='duyet'?[{...y,duyet:1}]:[]}));
+  docTo(ds.map(x=>x.noi).join(' '),'Bot có kết quả','hết kết quả của bot')}
 async function layCongCu(){
   const n=nha();if(!n){nhanCongCu([]);return}
   try{const r=await fetch(n.dc+'/cong-cu',{headers:{Authorization:'Bearer '+n.khoa},referrerPolicy:'no-referrer',cache:'no-store',signal:AbortSignal.timeout(10000)});
     if(r.status===404){CAT('chatbox-cong-cu',[]);nhanCongCu([]);return}if(!r.ok)return;
     const ds=(await r.json()).cong_cu;if(JSON.stringify(ds)===JSON.stringify(LAY('chatbox-cong-cu',[])))return;
     CAT('chatbox-cong-cu',ds);if(!P)nhanCongCu(ds)}catch(e){}}   // mất mạng thì giữ danh sách lần trước
-nhanCongCu(LAY('chatbox-cong-cu',[]));setInterval(()=>{if(!P){nhanCongCu(LAY('chatbox-cong-cu',[]));layCongCu()}},3600000);
+nhanCongCu(LAY('chatbox-cong-cu',[]));setInterval(xemViecBot,10000);setInterval(()=>{if(!P){nhanCongCu(LAY('chatbox-cong-cu',[]));layCongCu()}},3600000);
