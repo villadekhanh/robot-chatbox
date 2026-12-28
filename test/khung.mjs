@@ -10,11 +10,11 @@ class El{
   add(o){this.options.push(o)} append(...x){this.con.push(...x)} replaceChildren(...x){this.con=x}
   addEventListener(){} setAttribute(){} click(){this.onclick&&this.onclick({})} focus(){} scrollIntoView(){}
 }
-export function mo({luu={},traLoi}={}){
+export function mo({luu={},traLoi,that}={}){          // that: đồng hồ chạy thật, để hỏi AI thật
   const kho=new Map(Object.entries(luu).map(([k,v])=>[k,typeof v==='string'?v:JSON.stringify(v)]));
   const els={},hen=new Set(),goi=[];let dongRoi=false;const doc=[];
   const el=i=>els[i]||(els[i]=new El());
-  const nhanh=ms=>ms>=1000?ms/50:Math.min(ms,5);          // tua nhanh các khoảng chờ
+  const nhanh=ms=>that?ms:ms>=1000?ms/50:Math.min(ms,5);          // tua nhanh các khoảng chờ
   const g={console,URL,Blob,TextDecoder,TextEncoder,AbortController,AbortSignal,Uint8Array,Int16Array,btoa,atob,confirm:()=>true,
     localStorage:{getItem:k=>kho.has(k)?kho.get(k):null,setItem:(k,v)=>kho.set(k,String(v)),removeItem:k=>kho.delete(k)},
     document:{getElementById:el,createElement:()=>new El(),body:new El(),addEventListener(){},hidden:false},
