@@ -5,6 +5,7 @@ function veDS(){
     ds.forEach(x=>{const l=document.createElement('li'),a=document.createElement('span'),b=document.createElement('button');a.textContent=chu(x);b.type='button';b.textContent='Xóa';b.onclick=()=>{xoa(x);veDS()};l.append(a,b);u.append(l)})};
   ve('dsNhac',NHAC,x=>luc(x.t)+' · '+x.nd+(x.lap?' ('+lapNoi(x.lap)+')':''),x=>{NHAC=NHAC.filter(y=>y!==x);luuNhac()},'Chưa có. Hãy nói: "10 phút nữa nhắc tôi tắt bếp".');
   ve('dsNho',NHO,x=>x,x=>{NHO=NHO.filter(y=>y!==x);CAT('chatbox-nho',NHO)},'Chưa có. Hãy nói: "Nhớ là tôi thích cà phê sữa".');
+  ve('dsTu',TU,x=>x,x=>{TU=TU.filter(y=>y!==x);CAT('chatbox-tu',TU)},'Chưa có. Thêm ở trang điện thoại, mục Trí nhớ.');
   ve('dsTom',[...TOM].reverse(),x=>NGAY_NGAN(x.t)+' · '+x.nd,x=>{TOM=TOM.filter(y=>y!==x);CAT('chatbox-tom',TOM)},'Chưa có.');
   ve('dsSai',[...SOLOI].reverse(),x=>NGAY_NGAN(x.t)+' · '+(x.noi.filter(y=>y.startsWith('Người dùng: ')).pop()||'').slice(12)+' → '+x.dung,x=>{SOLOI=SOLOI.filter(y=>y!==x);CAT('chatbox-sai',SOLOI);setTimeout(guiHoc,1000)},'Chưa có lỗi nào.');
   ve('dsDanh',Object.entries(DSACH).flatMap(([k,d])=>d.map(x=>[k,x])),x=>x[0]+' · '+x[1],x=>{DSACH[x[0]]=DSACH[x[0]].filter(y=>y!==x[1]);if(!DSACH[x[0]].length)delete DSACH[x[0]];CAT('chatbox-dsach',DSACH)},'Chưa có. Hãy nói: "Thêm sữa vào danh sách mua sắm".');
@@ -60,7 +61,7 @@ $('nThu').onclick=async()=>{                        // hỏi thật một câu c
   const n=docSua(),l=loiSua(n,true);if(l){$('nBao').textContent=l;return}
   $('nThu').disabled=true;$('nBao').textContent='Đang thử…';const giay=t=>((Date.now()-t)/1000).toLocaleString('vi-VN',{maximumFractionDigits:1})+' giây';
   try{
-    const lich=[{role:'user',parts:[{text:'Thời tiết Hà Nội bây giờ thế nào?'}]}],he=huongDan()+KHONG_MANG;
+    const lich=[{role:'user',parts:[{text:'Thời tiết Hà Nội bây giờ thế nào?'}]}],he=huongDan()+khongMang();
     let t=Date.now();const a=await goiOpenAI(n,lich,he),f=a.parts.filter(x=>x.functionCall).map(x=>x.functionCall),t1=giay(t);
     if(!f.some(x=>x.name==='thoi_tiet'&&!x.hong)){$('nBao').textContent='Kết nối được ('+t1+'), nhưng mẫu này không gọi công cụ. Trò chuyện được, còn nhắc việc và thời tiết có thể không chạy. Nên chọn mẫu khác.';return}
     lich.push(a,{role:'user',parts:f.map(x=>({functionResponse:{id:x.id,name:x.name,response:x.name==='thoi_tiet'?{noi:'Hà Nội',hien_tai:{do_c:21,troi:'ít mây'}}:{loi:'Không dùng lúc thử'}}}))});
@@ -72,7 +73,7 @@ $('nThu').onclick=async()=>{                        // hỏi thật một câu c
 // ---------- sao lưu ----------
 function taoSaoLuu(kem){
   const cd={...C};if(!kem){delete cd.khoa;delete cd.khoaTra}
-  return{loai:'robot-chatbox',ban:1,luc:new Date().toISOString(),cai_dat:cd,nao:NAO.map(({khoa,...n})=>kem&&khoa?{...n,khoa}:n),nho:NHO,nhac:NHAC,tom:TOM,ds:DSACH};
+  return{loai:'robot-chatbox',ban:1,luc:new Date().toISOString(),cai_dat:cd,nao:NAO.map(({khoa,...n})=>kem&&khoa?{...n,khoa}:n),nho:NHO,nhac:NHAC,tom:TOM,ds:DSACH,tu:TU};
 }
 function nhapSaoLuu(j){
   if(!j||j.loai!=='robot-chatbox'||j.ban!==1)throw Error('Tệp này không phải bản sao lưu của robot.');
@@ -89,7 +90,8 @@ function nhapSaoLuu(j){
   for(const x of Array.isArray(j.tom)?j.tom:[])if(x&&typeof x.nd==='string'&&x.nd.trim()&&x.t>0&&x.t<=Date.now()&&!TOM.some(y=>y.t===x.t))TOM.push({t:Number(x.t),nd:x.nd.slice(0,400)});
   TOM=TOM.sort((a,b)=>a.t-b.t).slice(-60);
   if(j.ds&&typeof j.ds==='object'&&!Array.isArray(j.ds))for(const[k,v]of Object.entries(j.ds).slice(0,10))if(Array.isArray(v)&&(DSACH[k]||Object.keys(DSACH).length<10)){const d=[...new Set([...(Object.hasOwn(DSACH,k)?DSACH[k]:[]),...v.filter(x=>typeof x==='string'&&x.trim()).map(x=>x.slice(0,100))])].slice(0,60);if(d.length)DSACH[k.slice(0,40)]=d}
-  CAT('chatbox-tom',TOM);CAT('chatbox-dsach',DSACH);
+  for(const x of Array.isArray(j.tu)?j.tu:[])if(typeof x==='string'&&x.trim()&&TU.length<40&&!TU.includes(x.trim().slice(0,60)))TU.push(x.trim().slice(0,60));
+  CAT('chatbox-tom',TOM);CAT('chatbox-dsach',DSACH);CAT('chatbox-tu',TU);
   HET={};CAT('chatbox-het',HET);CAT('chatbox',C);luuNao();CAT('chatbox-nho',NHO);dongBo();
 }
 $('slXuat').onclick=()=>{const a=document.createElement('a'),u=URL.createObjectURL(new Blob([JSON.stringify(taoSaoLuu($('slKhoa').checked),null,1)],{type:'application/json'}));

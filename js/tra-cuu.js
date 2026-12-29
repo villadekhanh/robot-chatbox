@@ -12,8 +12,8 @@ async function thoiTiet(noi){
   const c=j.current,d=j.daily,ng=i=>({troi:TROI(d.weather_code[i]),cao_nhat:Math.round(d.temperature_2m_max[i]),thap_nhat:Math.round(d.temperature_2m_min[i]),kha_nang_mua_phan_tram:d.precipitation_probability_max[i]});
   return{noi:n[0],hien_tai:{do_c:Math.round(c.temperature_2m),cam_giac:Math.round(c.apparent_temperature),do_am:c.relative_humidity_2m,troi:TROI(c.weather_code)},hom_nay:ng(0),ngay_mai:ng(1)};
 }
-async function chungKhoan(){
-  const L=[['VN-Index','VNINDEX',1],['VN30','VN30',1],['UPCoM','UPCOM',1],['S&P 500','us.INX'],['Dow Jones','us.DJI'],['Nasdaq','us.IXIC'],['Hang Seng','hkHSI'],['Thượng Hải','sh000001']],T=Math.floor(Date.now()/1000);
+async function chungKhoan(chi){
+  const L=[['VN-Index','VNINDEX',1],['VN30','VN30',1],['UPCoM','UPCOM',1],['S&P 500','us.INX'],['Dow Jones','us.DJI'],['Nasdaq','us.IXIC'],['Hang Seng','hkHSI'],['Thượng Hải','sh000001']].filter(x=>!chi||x[1]===chi),T=Math.floor(Date.now()/1000);
   const o=await Promise.allSettled(L.map(async([ten,m,vn])=>{let d;
     if(vn){const j=await lay(`https://dchart-api.vndirect.com.vn/dchart/history?resolution=D&symbol=${m}&from=${T-20*86400}&to=${T}`);d=j.t.map((t,i)=>[new Date(t*1000).toISOString().slice(0,10),+j.c[i],+j.o[i]]).filter(x=>x[1]>0&&x[2]>0)}
     else d=(await lay(`https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param=${m},day,,,10,qfq`)).data[m].day.map(x=>[x[0],+x[2]]);

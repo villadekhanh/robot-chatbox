@@ -9,26 +9,30 @@ const TACH={
   nhac:()=>NHAC.map(x=>{const lap=x.lap?chuanLap(x.lap):null,n={nd:String(x.nd),t:x.t,...(lap&&typeof lap==='object'?{lap}:{})};return[x.u,n]}),
   nho:()=>NHO.map(x=>['h-'+bam(x),x]),
   tom:()=>TOM.map(x=>['t-'+x.t,{t:x.t,nd:x.nd}]),
-  ds:()=>Object.entries(DSACH).flatMap(([k,d])=>d.map(x=>['d-'+bam(k+'\n'+x.toLowerCase()),{ds:k,muc:x}]))};
+  ds:()=>Object.entries(DSACH).flatMap(([k,d])=>d.map(x=>['d-'+bam(k+'\n'+x.toLowerCase()),{ds:k,muc:x}])),
+  tu:()=>TU.map(x=>['w-'+bam(x),x])};
 const laChu=(x,n)=>typeof x==='string'&&x.trim()?x.slice(0,n):null;
 const GON={                                         // nội dung từ homelab về: chỉ nhận đúng dạng, null là bỏ qua
   nhac(n){const lap=n.lap?chuanLap(n.lap):null,nd=laChu(n.nd,120);return nd&&Number.isFinite(n.t)&&typeof lap!=='string'?{nd,t:n.t,...(lap?{lap}:{})}:null},
   nho:n=>laChu(n,200),
   tom(n){const nd=laChu(n.nd,400);return nd&&Number.isFinite(n.t)?{t:n.t,nd}:null},
-  ds(n){const k=laChu(n.ds,40),m=laChu(n.muc,100);return k&&m?{ds:k,muc:m}:null}};
+  ds(n){const k=laChu(n.ds,40),m=laChu(n.muc,100);return k&&m?{ds:k,muc:m}:null},
+  tu:n=>laChu(n,60)};
 const BO={
   nhac(ma){NHAC=NHAC.filter(x=>x.u!==ma)},nho(ma){NHO=NHO.filter(x=>'h-'+bam(x)!==ma)},tom(ma){TOM=TOM.filter(x=>'t-'+x.t!==ma)},
-  ds(ma){for(const k of Object.keys(DSACH)){const d=DSACH[k].filter(x=>'d-'+bam(k+'\n'+x.toLowerCase())!==ma);if(d.length)DSACH[k]=d;else delete DSACH[k]}}};
+  ds(ma){for(const k of Object.keys(DSACH)){const d=DSACH[k].filter(x=>'d-'+bam(k+'\n'+x.toLowerCase())!==ma);if(d.length)DSACH[k]=d;else delete DSACH[k]}},
+  tu(ma){TU=TU.filter(x=>'w-'+bam(x)!==ma)}};
 const THEM={
   nhac(ma,n){let x=NHAC.find(y=>y.u===ma);if(!x)NHAC.push(x={id:NHAC.reduce((m,y)=>Math.max(m,y.id),0)+1,u:ma});delete x.lap;Object.assign(x,n);NHAC.sort((a,b)=>a.t-b.t)},   // giữ nguyên đối tượng: chuông có thể đang reo việc này
   nho(ma,n){if(!NHO.includes(n))NHO.push(n)},
   tom(ma,n){BO.tom(ma);TOM.push(n);TOM.sort((a,b)=>a.t-b.t)},
-  ds(ma,n){BO.ds(ma);(Object.hasOwn(DSACH,n.ds)?DSACH[n.ds]:DSACH[n.ds]=[]).push(n.muc)}};
-const catHet=()=>{CAT('chatbox-nhac',NHAC);CAT('chatbox-nho',NHO);CAT('chatbox-tom',TOM);CAT('chatbox-dsach',DSACH)};
+  ds(ma,n){BO.ds(ma);(Object.hasOwn(DSACH,n.ds)?DSACH[n.ds]:DSACH[n.ds]=[]).push(n.muc)},
+  tu(ma,n){if(!TU.includes(n))TU.push(n)}};
+const catHet=()=>{CAT('chatbox-nhac',NHAC);CAT('chatbox-nho',NHO);CAT('chatbox-tom',TOM);CAT('chatbox-dsach',DSACH);CAT('chatbox-tu',TU)};
 function napKho(){                                  // trang robot có thể mở ở hai thẻ: bản trong kho mới là bản đúng
   const cu=new Map(NHAC.map(x=>[x.id,x]));
   NHAC=LAY('chatbox-nhac',[]).map(x=>{const y=cu.get(x.id);if(!y||(y.u&&x.u&&y.u!==x.u))return x;for(const k of Object.keys(y))if(!(k in x))delete y[k];return Object.assign(y,x)});
-  NHO=LAY('chatbox-nho',[]);TOM=LAY('chatbox-tom',[]);DSACH=LAY('chatbox-dsach',{});
+  NHO=LAY('chatbox-nho',[]);TOM=LAY('chatbox-tom',[]);DSACH=LAY('chatbox-dsach',{});TU=LAY('chatbox-tu',[]);
   let gan=false;const co=new Set();for(const x of NHAC){if(!x.u||co.has(x.u)){x.u=maNhac(x);while(co.has(x.u))x.u+='-2';gan=true}co.add(x.u)}
   if(gan)CAT('chatbox-nhac',NHAC)}
 function dangCo(){                                  // {mã → {l, n: nội dung, j: chuỗi để so}}
@@ -42,10 +46,10 @@ let choDB=null;
 async function motLuot(cho){                        // trả về true nếu còn việc phải làm ngay
   const n=congDB(),b={doi:null,tu:0,lech:0,m:{},...LAY('chatbox-bong',{})};
   matKho(b);napKho();
-  const co=dangCo(),gui=[],nay=Date.now()+b.lech;
+  const nhanL=b.loai||['nhac','nho','tom','ds'],co=dangCo(),gui=[],nay=Date.now()+b.lech;   // loại nào cổng này chưa biết thì giữ ở máy, gửi là hỏng cả lượt
   if(b.doi){
-    for(const[ma,x]of co){const s=b.m[ma];if(!s||s.j!==x.j)gui.push({ma,loai:x.l,luc:Math.max(nay,s?s.luc+1:0),nd:x.l==='nhac'?toiNhac(x.n):x.n})}
-    for(const ma in b.m)if(!co.has(ma))gui.push({ma,loai:b.m[ma].l,luc:Math.max(nay,b.m[ma].luc+1),nd:null})}
+    for(const[ma,x]of co){const s=b.m[ma];if((!s||s.j!==x.j)&&nhanL.includes(x.l))gui.push({ma,loai:x.l,luc:Math.max(nay,s?s.luc+1:0),nd:x.l==='nhac'?toiNhac(x.n):x.n})}
+    for(const ma in b.m)if(!co.has(ma)&&nhanL.includes(b.m[ma].l))gui.push({ma,loai:b.m[ma].l,luc:Math.max(nay,b.m[ma].luc+1),nd:null})}
   const dot=gui.slice(0,200),daGui=new Map(dot.map(x=>[x.ma,x.nd===null?null:co.get(x.ma).j])),bao=baoDB();
   let het=false;const c=new AbortController(),h=setTimeout(()=>{het=true;c.abort()},40000);if(!dot.length)choDB=c;
   let kq;try{
@@ -66,7 +70,7 @@ async function motLuot(cho){                        // trả về true nếu cò
     if(g!==j&&g===goc){if(j===null)BO[x.loai](x.ma);else THEM[x.loai](x.ma,s);ve=true}   // g khác gốc: vừa sửa ở đây trong khi chờ, lượt sau gửi lên
     if(j===null)delete b.m[x.ma];else b.m[x.ma]={l:x.loai,j,luc:x.luc}}
   if(ve)catHet();
-  const lech=kq.gio-Date.now();CAT('chatbox-bong',{doi:kq.doi,tu:kq.stt,lech:Math.abs(lech)>2000?lech:0,m:b.m});
+  const lech=kq.gio-Date.now();CAT('chatbox-bong',{doi:kq.doi,...(Array.isArray(kq.loai)?{loai:kq.loai}:{}),tu:kq.stt,lech:Math.abs(lech)>2000?lech:0,m:b.m});
   LOI_DB.luc=Date.now();LOI_DB.loi='';const moi=!DB_OK;DB_OK=true;if(ve||moi)sauDB(moi);
   return!!kq.lai||gui.length>dot.length}
 const ngu=ms=>new Promise(r=>{const h=setTimeout(r,ms);ngu.day=()=>{clearTimeout(h);r()}});ngu.day=()=>{};

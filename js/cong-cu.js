@@ -33,6 +33,8 @@ async function goiCongCu(p,ds){
 }
 function amHomNay(){const d=new Date(),a=amLich(d);if(!a)return'';
   const tet=[a.y,a.y+1].map(y=>thangAm(y)[0]).find(x=>x&&x[2]>soNgay(d));return` Âm lịch hôm nay là ${amNoi(a)}.`+(tet?` Mùng một Tết tới là ngày ${tuNgay(tet[2]).toLocaleDateString('vi-VN')}, còn ${tet[2]-soNgay(d)} ngày.`:'')}
+const khongMang=()=>CU.tra_mang?'\nHỏi điều mới xảy ra, giá cả hay điều không chắc mà không có công cụ riêng thì gọi tra_mang, đừng đoán. Người dùng gọi tên bot hoặc bảo giao cho bot thì gọi giao_bot; việc cần tìm hiểu dài, so sánh nhiều thứ hay viết bài thì đề nghị giao cho bot.':
+  '\nHiện không tra cứu được trên mạng. Ngoài các công cụ đã có, hỏi điều mới xảy ra hay giá cả thì nói thẳng là chưa tra được, đừng đoán.';
 function huongDan(){
   const nay=new Date().toLocaleString('vi-VN',{dateStyle:'full',timeStyle:'short'}),v=VAI[C.vai]||VAI.chinh;
   return `Bạn là ${C.ten}, robot trò chuyện trong nhà. ${v.ma?'':'Luôn nói tiếng Việt tự nhiên, trừ khi được yêu cầu dùng ngôn ngữ khác. '}`+
@@ -41,6 +43,8 @@ function huongDan(){
   `Bạn có khuôn mặt trên màn hình, biết lắc đầu, gật đầu, nháy mắt, thả tim, ngượng, vui, buồn. Được bảo làm thì màn hình tự làm, bạn chỉ đáp một câu ngắn, đừng nói là không làm được. `+
   `Không biết thì nói không biết. Bây giờ là ${nay}, giờ Việt Nam.${amHomNay()}\n`+
   `Công cụ: hỏi thời tiết thì gọi thoi_tiet, hỏi chứng khoán thì gọi chung_khoan, hỏi tin tức hay bản tin thì gọi tin_tuc rồi kể vài tin chính, không tự đoán số liệu và không khuyên mua bán. Mở nhạc, chỉnh nhạc thì gọi loa, trong kho không có thì nói thẳng, đừng tự hát thay. `+
+  `Câu của người dùng do máy nghe ghi lại nên có thể sai vài chữ; có kèm chỗ máy còn đoán thì chọn cách hiểu hợp lý nhất và đừng nhắc tới việc đó, vẫn không chắc thì hỏi lại một câu ngắn. `+
+  (TU.length?`Từ riêng trong nhà, máy hay ghi thành tiếng na ná, câu nghe lạ mà giống thì hiểu là các từ này: ${TU.join('; ')}. `:'')+
   `Muốn hẹn giờ hay nhắc việc thì phải gọi hen_gio hoặc nhac_luc, chỉ báo đã đặt sau khi công cụ trả lời thành công. Muốn nhắc lặp lại mà người dùng chưa nói giờ thì hỏi giờ trước. `+
   `Người dùng dặn nhớ điều gì, hoặc kể điều lâu dài về bản thân, thì gọi ghi_nho; không ghi mật khẩu, số thẻ, giấy tờ. `+
   `Người dùng nói bạn sai hay nghe nhầm thì gọi bao_sai, rồi làm lại cho đúng, đừng xin lỗi dài. `+
@@ -51,7 +55,7 @@ function huongDan(){
 function cauHinh(tim,tiep,mau,gon){                 // gon: khóa trả phí, bỏ bớt phần nói đã cũ vì mỗi lượt đều tính tiền lại
   const s={model:'models/'+mau,
     generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:C.giong}},languageCode:(VAI[C.vai]||{}).ma||'vi-VN'}},
-    systemInstruction:{parts:[{text:huongDan()+(tim?'':'\nHiện không tra cứu được trên mạng. Ngoài các công cụ đã có, hỏi điều mới xảy ra hay giá cả thì nói thẳng là chưa tra được, đừng đoán.')}]},inputAudioTranscription:{},outputAudioTranscription:{},
+    systemInstruction:{parts:[{text:huongDan()+(tim?'':khongMang())}]},inputAudioTranscription:{},outputAudioTranscription:{},
     realtimeInputConfig:{activityHandling:C.ngat?'START_OF_ACTIVITY_INTERRUPTS':'NO_INTERRUPTION',
       automaticActivityDetection:{startOfSpeechSensitivity:'START_SENSITIVITY_LOW',silenceDurationMs:600}},
     contextWindowCompression:gon?{triggerTokens:'16000',slidingWindow:{targetTokens:'9000'}}:{slidingWindow:{}},sessionResumption:tiep?{handle:tiep}:{},

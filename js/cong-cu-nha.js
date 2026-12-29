@@ -7,8 +7,9 @@ function nhanCongCu(ds){
     if(!x||!/^[a-z][a-z0-9_]{2,40}$/.test(x.ten)||Object.hasOwn(CU,x.ten)||typeof x.mo_ta!=='string')continue;
     const ts=x.tham_so&&Object.keys(x.tham_so).length?x.tham_so:null;
     congCu({chay:async(a,p)=>{const n=nha();if(!n)return{loi:'Chưa nối với homelab'};
-      let r;try{r=await goiNha(n,'/cong-cu/'+x.ten,a||{})}catch(e){return{loi:'Homelab không trả lời, có thể đang tắt'}}
-      return r.ok?choDongY(p,await r.json()):{loi:'Homelab chưa làm được việc này'}}},x.ten,x.mo_ta.slice(0,500),ts,ts?(x.bat_buoc||[]):undefined);
+      let r;try{r=await goiNha(n,'/cong-cu/'+x.ten,a||{},x.lau?45000:10000)}catch(e){return{loi:'Homelab không trả lời, có thể đang tắt'}}
+      return r.ok?choDongY(p,await r.json()):{loi:'Homelab chưa làm được việc này'}},
+      lau:!!x.lau,dap:(a,k)=>typeof k.doc==='string'?k.doc:''},x.ten,x.mo_ta.slice(0,500),ts,ts?(x.bat_buoc||[]):undefined);
     NHA_CO.push(x.ten)}
   if(!CU.dong_y_viec&&ds&&Array.isArray(ds)&&ds.some(x=>x&&x.xac_nhan&&NHA_CO.includes(x.ten))){
     congCu({chay:(a,p)=>{const c=p.choXN;if(!c)return{loi:'Không có việc nào đang chờ đồng ý'};
@@ -41,6 +42,7 @@ async function xemViecBot(){
     const het=BOT_NOI.filter(x=>!x.noi).map(x=>x.ma);if(het.length){CAT('chatbox-viec-bot',LAY('chatbox-viec-bot',[]).filter(x=>!het.includes(x.ma)));BOT_NOI=BOT_NOI.filter(x=>x.noi)}
     docViecBot()}catch(e){}finally{dangXemBot=false}}
 function docViecBot(){
+  if(!P&&sapBanTin())return;                         // để bản tin sáng đọc luôn một thể
   if(P&&BOT_NOI.length&&P.chu&&P.tai&&!P.tai.coTieng&&!P.choXN){try{P.tai.abort()}catch(e){}return}   // đang nghe mà chưa ai nói: ngừng nghe, docBotGiuaChung đọc rồi nghe tiếp
   const g=new Date().getHours();if(!BOT_NOI.length||P||dangTin||g<6||g>=22||document.hidden||!$('cai').hidden||!$('bao').hidden)return;
   docTo(layBotNoi(),'Bot có kết quả','hết kết quả của bot')}
@@ -51,10 +53,26 @@ function layBotNoi(){
   const ds=BOT_NOI;BOT_NOI=[];ghi('đọc kết quả của bot');
   CAT('chatbox-viec-bot',LAY('chatbox-viec-bot',[]).flatMap(y=>{const x=ds.find(z=>z.ma===y.ma);return!x?[y]:x.tt==='duyet'?[{...y,duyet:1}]:[]}));
   return ds.map(x=>x.noi).join(' ')}
+// ---------- homelab có điều muốn báo: robot nhận rồi đọc, robot không nhận thì homelab gửi ra điện thoại ----------
+let TIN_NHA=[],dangLayBao=false,nghiBao=0;
+const raNoi=()=>{const g=new Date().getHours();return!P&&!dangTin&&g>=6&&g<22&&!document.hidden&&$('cai').hidden&&$('bao').hidden};
+async function layBao(){                            // chỉ nhận khi đọc được ngay, vì nhận rồi thì không nơi nào báo nữa
+  const n=C.saoNha&&DB_OK&&nha();if(!n||dangLayBao||Date.now()<nghiBao)return;dangLayBao=true;
+  try{const r=await goiNha(n,'/bao',{may:MAY});if(r.status===404||r.status===403){nghiBao=Date.now()+36e5;return}
+    if(r.ok)TIN_NHA.push(...((await r.json()).noi||[]).filter(x=>typeof x==='string'))}catch(e){}finally{dangLayBao=false}}
+async function xemBao(){
+  if(!raNoi()||sapBanTin())return;if(!TIN_NHA.length)await layBao();
+  if(TIN_NHA.length&&raNoi())docTo(`${C.goi[0].toUpperCase()+C.goi.slice(1)} ơi. `+TIN_NHA.splice(0).join(' '),'Homelab có điều cần báo','hết tin homelab')}
+setInterval(xemBao,30000);
+async function doiKhoa(){                           // đang dùng khóa chung của cổng thì xin khóa riêng, để mất máy chỉ phải bỏ một khóa
+  const n=C.saoNha&&DB_OK&&nha();if(!n||P||!n.khoa||n.khoa.startsWith('tb-')||!$('cai').hidden)return;
+  try{const r=await goiNha(n,'/thiet-bi',{may:MAY});if(!r.ok)return;const k=(await r.json()).khoa;if(!/^tb-[\w-]{20,}$/.test(k))return;
+    const t=await fetch(n.dc+'/models',{headers:{Authorization:'Bearer '+k},referrerPolicy:'no-referrer',cache:'no-store',signal:AbortSignal.timeout(10000)});
+    if(t.ok&&NAO.includes(n)&&$('cai').hidden){n.khoa=k;luuNao();ghi('đã đổi sang khóa riêng của robot')}}catch(e){}}
 async function layCongCu(){
   const n=nha();if(!n){nhanCongCu([]);return}
   try{const r=await fetch(n.dc+'/cong-cu',{headers:{Authorization:'Bearer '+n.khoa},referrerPolicy:'no-referrer',cache:'no-store',signal:AbortSignal.timeout(10000)});
     if(r.status===404){CAT('chatbox-cong-cu',[]);nhanCongCu([]);return}if(!r.ok)return;
     const ds=(await r.json()).cong_cu;if(JSON.stringify(ds)===JSON.stringify(LAY('chatbox-cong-cu',[])))return;
     CAT('chatbox-cong-cu',ds);if(!P)nhanCongCu(ds)}catch(e){}}   // mất mạng thì giữ danh sách lần trước
-nhanCongCu(LAY('chatbox-cong-cu',[]));setInterval(xemViecBot,2500);setInterval(()=>{if(!P){nhanCongCu(LAY('chatbox-cong-cu',[]));layCongCu()}},3600000);
+nhanCongCu(LAY('chatbox-cong-cu',[]));setInterval(xemViecBot,2500);setInterval(()=>{if(!P){nhanCongCu(LAY('chatbox-cong-cu',[]));layCongCu();doiKhoa()}},3600000);setTimeout(doiKhoa,60000);

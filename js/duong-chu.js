@@ -10,16 +10,16 @@ function batDauChu(){
 }
 function nghe(p){
   if(P!==p||p.tai)return;
-  const K=window.SpeechRecognition||window.webkitSpeechRecognition,t=p.tai=new K();let cau='';
-  t.lang=(VAI[C.vai]||{}).ma||'vi-VN';t.interimResults=true;
-  t.onresult=e=>{t.coTieng=true;moMic();let x='';for(const q of e.results){x+=q[0].transcript;if(q.isFinal)cau=x}if(x.trim())noi('“'+x.trim().slice(-180)+'”')};
+  const K=window.SpeechRecognition||window.webkitSpeechRecognition,t=p.tai=new K();let cau='',khac=[];
+  t.lang=(VAI[C.vai]||{}).ma||'vi-VN';t.interimResults=true;t.maxAlternatives=3;
+  t.onresult=e=>{t.coTieng=true;moMic();let x='';for(const q of e.results){x+=q[0].transcript;if(q.isFinal){cau=x;khac=e.results.length===1?[...q].slice(1).map(y=>String(y.transcript||'').trim()):[]}}if(x.trim())noi('“'+x.trim().slice(-180)+'”')};
   t.onerror=e=>{
     if(e.error==='not-allowed'||e.error==='service-not-allowed'){p.tai=null;dung('Chưa được phép dùng micro. Hãy cho phép trong cài đặt trang của Chrome.');return}
     if(e.error!=='no-speech'&&e.error!=='aborted'){ghi('nghe lỗi: '+e.error);p.loiNghe++}
   };
   t.onend=()=>{
     if(P!==p||p.tai!==t)return;p.tai=null;cau=cau.trim();
-    if(cau){p.trong=0;p.loiNghe=0;traLoi(p,cau);return}
+    if(cau){p.trong=0;p.loiNghe=0;traLoi(p,cau,khac);return}
     if(p.loiNghe>3)return dung(navigator.onLine?'Máy không nghe được lúc này. Chạm để thử lại.':'Máy đang mất mạng Wi-Fi.');
     if(docBotGiuaChung(p))return;
     dem('nghe_trong');if(++p.trong>=3)return dung('','im lặng lâu');  // mỗi lượt nghe Chrome kêu một tiếng, nên không nghe mãi
@@ -30,14 +30,13 @@ function nghe(p){
   const t0=Date.now();t.onaudiostart=()=>{dem('mo_mic',Date.now()-t0);moMic()};t.onspeechstart=()=>{t.coTieng=true;moMic()};trangThai('noi_mang');noi('Đợi chút…');
   try{t.start()}catch(e){p.tai=null;p.loiNghe++;if(p.loiNghe>3)dung('Máy không nghe được lúc này. Chạm để thử lại.');else setTimeout(()=>nghe(p),600)}
 }
-const KHONG_MANG='\nHiện không tra cứu được trên mạng. Ngoài các công cụ đã có, hỏi điều mới xảy ra hay giá cả thì nói thẳng là chưa tra được, đừng đoán.';
 // Lịch trò chuyện giữ theo dạng Gemini. Câu của hãng khác có thêm goc: tin nhắn gốc, chỉ gửi lại cho đúng hãng và mẫu đó.
 // Lỗi ném ra: loai 'het' = hết lượt, 'hong' = khóa hay cài đặt sai, 'tam' = lỗi tạm thời
 async function goiGemini(p){
   let ky;const contents=p.lich.map(({goc,role,parts})=>(ky=true,{role,parts:!goc?parts:parts.map(x=>{
     if(!x.functionCall)return x;const{id,name,args}=x.functionCall,o={functionCall:{id,name,args}};
     if(ky){o.thoughtSignature='skip_thought_signature_validator';ky=false}return o})}));   // câu gọi công cụ của hãng khác không có chữ ký của Gemini
-  const than=JSON.stringify({systemInstruction:{parts:[{text:huongDan()+KHONG_MANG}]},
+  const than=JSON.stringify({systemInstruction:{parts:[{text:huongDan()+khongMang()}]},
     contents,tools:[{functionDeclarations:CONG_CU.map(({behavior,...f})=>f)}]});
   let het=0;
   for(const m of MAU_CHU){
@@ -141,7 +140,7 @@ async function goiChu(p,d){                         // hỏi lần lượt từn
     if(hong[k]){bao=bao||hong[k];continue}
     if(HET[k]>Date.now()){het++;continue}
     try{
-      const kq=n.loai==='gemini'?await goiGemini(p):await goiOpenAI(n,p.lich,huongDan()+KHONG_MANG,d);
+      const kq=n.loai==='gemini'?await goiGemini(p):await goiOpenAI(n,p.lich,huongDan()+khongMang(),d);
       delete tam[k];if(p.nao!==k){p.nao=k;ghi('trả lời bằng '+n.ten)}return kq;
     }catch(e){
       if(P!==p||!e.loai)throw e;
@@ -153,10 +152,11 @@ async function goiChu(p,d){                         // hỏi lần lượt từn
   }
   throw{dung:coTam?'':bao||(het?(ds.length===1&&ds[0].k==='gemini'?HET_LUOT:'Các bộ não AI đều đang hết lượt. Chờ một lát rồi thử lại.'):'')};
 }
-async function traLoi(p,cau){
+async function traLoi(p,cau,khac=[]){              // khac: các cách nghe khác của máy, chỉ để AI đoán; lời đồng ý chỉ xét câu chính
+  khac=[...new Set(khac)].filter(x=>x&&cauTron(x)!==cauTron(cau)).slice(0,2);if(khac.length)dem('nghe_khac');
   const moc=p.lich.length,anh=()=>CAM&&p.hinh?[{inlineData:p.hinh}]:[],d=p.doc=taoDoc(p);
   const catLich=()=>{while(p.lich.length>24||(p.lich.length&&!(p.lich[0].role==='user'&&p.lich[0].parts[0].text)))p.lich.shift()};
-  robotVua(p);keLai(p,'Người dùng',cau);p.t0=Date.now();trangThai('nghi');ngheSai(cau);p.lich.push({role:'user',parts:[{text:cau},...anh()]});
+  robotVua(p);keLai(p,'Người dùng',cau);p.t0=Date.now();trangThai('nghi');ngheSai(cau);p.lich.push({role:'user',parts:[{text:cau+(khac.length?'\n(Máy còn đoán là: '+khac.join('; ')+')':'')},...anh()]});
   try{
     const y=await traLoiDongY(p,cau);if(P!==p)return;if(y){p.lich.push({role:'model',parts:[{text:y}]});catLich();d.cap(y,true);return d.het()}
     for(let i=0;i<5;i++){
@@ -164,11 +164,11 @@ async function traLoi(p,cau){
       d.gui=0;const n=await goiChu(p,d);if(P!==p)return;
       const x=n.parts.filter(q=>q.text&&!q.thought).map(q=>q.text).join('');
       if(d.tat){p.lich.push({role:'model',parts:[{text:x||'…'}]});return catLich()}
-      p.lich.push(n);
       const ds=n.parts.filter(x=>x.functionCall).map(x=>x.functionCall);
-      if(!ds.length){catLich();d.cap(x.trim()?x:'Mình chưa nghĩ ra câu trả lời.',true);return d.het()}
+      if(!ds.length){p.lich.push(n);catLich();d.cap(x.trim()?x:'Mình chưa nghĩ ra câu trả lời.',true);return d.het()}
       if(d.gui)d.cap(x,true);
-      if(n.goc&&x.trim()&&ds.every(f=>f.name==='ket_thuc')){ghi('ket_thuc');p.ketThuc=true;d.cap(x,true);return d.het()}   // đã chào rồi, không hỏi thêm
+      if(n.goc&&x.trim()&&ds.every(f=>f.name==='ket_thuc')){ghi('ket_thuc');p.lich.push(n);p.ketThuc=true;d.cap(x,true);return d.het()}   // đã chào rồi, không hỏi thêm
+      if(!i&&ds.some(f=>CU[f.name]&&CU[f.name].lau))d.phat(`Để ${C.xung} tra thử nhé.`);
       const kq=await Promise.all(ds.map(async f=>{const a=f.args||{};let k;
         if(f.hong)k={loi:'Tham số không phải JSON hợp lệ, hãy gọi lại'};
         else if(f.name==='doi_nhan_vat'&&VAI[a.nhan_vat]){C.vai=a.nhan_vat;CAT('chatbox',C);k={ket_qua:'Đã đổi. Chào một câu ngắn đúng vai mới.'}}
@@ -176,7 +176,8 @@ async function traLoi(p,cau){
         else try{k=await chay(p,f.name,a)}catch(e){k={loi:'Không lấy được dữ liệu lúc này'}}
         ghi(f.name+(k.loi?' lỗi: '+k.loi:''));return{functionResponse:{...(f.id?{id:f.id}:{}),name:f.name,response:k}}}));
       if(P!==p)return;
-      const xn=hoiDongY(p)||(i?'':xacNhan(cau,ds,kq));
+      if(d.tat){p.choXN=null;return}                 // đã chạm để thôi trong lúc công cụ chạy, có thể đang nói câu khác rồi
+      p.lich.push(n);const xn=hoiDongY(p)||(i?'':xacNhan(cau,ds,kq));
       if(xn){p.lich.push({role:'user',parts:kq},{role:'model',parts:[{text:xn}]});catLich();d.gui=0;d.cap(xn,true);return d.het()}
       p.lich.push({role:'user',parts:[...kq,...(ds.some(f=>f.name==='mo_camera')?anh():[])]});
     }

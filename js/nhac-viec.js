@@ -8,7 +8,7 @@ function lanToi(){                                  // việc lặp lại gửi 
 function xongNhac(x){                               // đã chạm tắt: việc một lần thì bỏ, việc lặp lại thì chuyển sang lần sau
   const t=x&&x.lap&&NHAC.includes(x)?lanKe(x.lap,Math.max(x.t,Date.now())):0;
   if(t){x.t=t;NHAC.sort((a,b)=>a.t-b.t)}else NHAC=NHAC.filter(y=>y!==x)}
-async function goiNha(n,duong,d){const c=new AbortController(),h=setTimeout(()=>c.abort(),10000);
+async function goiNha(n,duong,d,han=10000){const c=new AbortController(),h=setTimeout(()=>c.abort(),han);
   try{return await fetch(n.dc+duong,{method:'POST',signal:c.signal,referrerPolicy:'no-referrer',headers:{'Content-Type':'application/json',Authorization:'Bearer '+n.khoa},body:JSON.stringify(d)})}finally{clearTimeout(h)}}
 async function dongBo(){                            // gửi cả danh sách về homelab, để homelab báo thay khi robot tắt
   canGui=true;if(dangGui)return;dangGui=true;

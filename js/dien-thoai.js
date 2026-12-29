@@ -23,6 +23,7 @@ function ve(){
   for(const[k,d]of Object.entries(DSACH)){const h=document.createElement('h2'),u=document.createElement('ul');h.textContent=k[0].toUpperCase()+k.slice(1);o.append(h,u);
     for(const x of d)dong(u,x,'',null,()=>{DSACH[k]=(DSACH[k]||[]).filter(y=>y!==x);if(!DSACH[k].length)delete DSACH[k];CAT('chatbox-dsach',DSACH);ve()})}
   veUl('dsNho',NHO,'Chưa có gì.',(u,x)=>dong(u,x,'',null,()=>{if(!confirm('Quên "'+x+'"?'))return;NHO=NHO.filter(y=>y!==x);CAT('chatbox-nho',NHO);ve()}));
+  veUl('dsTu',TU,'Chưa có từ nào.',(u,x)=>dong(u,x,'',null,()=>{TU=TU.filter(y=>y!==x);CAT('chatbox-tu',TU);ve()}));
   veUl('dsTom',[...TOM].reverse(),'Chưa có lần nào.',(u,x)=>dong(u,x.nd,new Date(x.t).toLocaleDateString('vi-VN'),null,()=>{if(!confirm('Xóa tóm tắt này?'))return;TOM=TOM.filter(y=>y.t!==x.t);CAT('chatbox-tom',TOM);ve()}))}
 let the='nhac';for(const b of document.querySelectorAll('nav button'))b.onclick=()=>{the=b.dataset.t;ve();scrollTo(0,0)};
 // ---------- nhắc việc ----------
@@ -50,6 +51,7 @@ $('fDs').onsubmit=e=>{e.preventDefault();const k=$('dsTen').value.trim().toLower
   const co=Object.hasOwn(DSACH,k),d=co?DSACH[k]:[],moi=m.filter(x=>!d.some(y=>y.toLowerCase()===x.toLowerCase()));if(!co&&Object.keys(DSACH).length>=10)return baoLoi('bDs','Đã có 10 danh sách, hãy xóa bớt.');if(d.length+moi.length>60)return baoLoi('bDs','Mỗi danh sách tối đa 60 mục.');
   if(moi.length){DSACH[k]=[...d,...moi];CAT('chatbox-dsach',DSACH)}baoLoi('bDs');$('dsMuc').value='';ve()};
 $('fNho').onsubmit=e=>{e.preventDefault();const t=$('nho').value.trim();if(!t)return;if(NHO.length>=40)return baoLoi('bNho','Trí nhớ đã đủ 40 điều, hãy xóa bớt.');if(!NHO.includes(t)){NHO.push(t);CAT('chatbox-nho',NHO)}baoLoi('bNho');$('nho').value='';ve()};
+$('fTu').onsubmit=e=>{e.preventDefault();const t=$('tu').value.replace(/\s+/g,' ').trim();if(!t)return;if(TU.length>=40)return baoLoi('bTu','Đã đủ 40 từ, hãy xóa bớt.');if(!TU.includes(t)){TU.push(t);CAT('chatbox-tu',TU)}baoLoi('bTu');$('tu').value='';ve()};
 // ---------- nối và ngắt ----------
 function noiCong(dc,khoa){dc=String(dc||'').trim().replace(/\/+$/,'');khoa=String(khoa||'').trim();if(!dcTot(dc)||!khoa)return false;CONG={dc,khoa};CAT('dt-cong',CONG);LOI_DB.loi='';ngu.day();return true}
 $('noi').onsubmit=e=>{e.preventDefault();if(!noiCong($('nDc').value,$('nKhoa').value))return baoLoi('nBao','Địa chỉ phải bắt đầu bằng https:// và khóa không được trống.');baoLoi('nBao');$('nKhoa').value='';ve()};
