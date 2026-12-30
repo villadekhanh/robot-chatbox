@@ -40,7 +40,7 @@ $('nLuu').onclick=()=>{
   const cu=coi(),i=NAO.findIndex(x=>x.id===n.id);if(i<0)NAO.push(n);else NAO[i]=n;
   if(n.nhac)for(const x of NAO)if(x!==n)delete x.nhac;   // chỉ một nơi giữ nhắc việc
   doiNha(cu);
-  delete HET[khoaNao(n)];CAT('chatbox-het',HET);luuNao();dongSua();veNao()};
+  delete HET[khoaNao(n)];CAT('chatbox-het',HET);luuNao();kiemGiong(true);dongSua();veNao()};
 $('nNhac').onchange=()=>{$('nHopBao').hidden=!$('nNhac').checked};
 $('nThuBao').onclick=async()=>{
   const n=docSua(),l=loiSua(n);if(l){$('nBao').textContent=l;return}
@@ -107,7 +107,7 @@ $('slTep').onchange=async()=>{const t=$('slTep').files[0];$('slTep').value='';if
   try{nhapSaoLuu(JSON.parse(await t.text()));moCai();$('slBao').textContent='Đã lấy lại từ tệp.'}
   catch(e){$('slBao').textContent=e.name==='SyntaxError'?'Tệp bị hỏng, không đọc được.':e.message}};
 
-function moCai(){veDB();if(P)dung('','mở cài đặt');veLoa();veTien();for(const k in MAC)if(typeof MAC[k]==='boolean')$(k).checked=C[k];else $(k).value=C[k];veDS();dongSua();veNao();$('slBao').textContent='';$('slKhoa').checked=false;$('nk').textContent='Bản '+PHIEN_BAN+'\n'+NK.slice().reverse().join('\n')||'Chưa có gì';$('cai').hidden=false}
+function moCai(){veDB();if(P)dung('','mở cài đặt');veLoa();veGiong();veTien();for(const k in MAC)if(typeof MAC[k]==='boolean')$(k).checked=C[k];else $(k).value=C[k];veDS();dongSua();veNao();$('slBao').textContent='';$('slKhoa').checked=false;$('nk').textContent='Bản '+PHIEN_BAN+'\n'+NK.slice().reverse().join('\n')||'Chưa có gì';$('cai').hidden=false}
 $('mat').onclick=()=>{
   if(!P){clearTimeout(hen);batDau()}
   else if(document.body.dataset.s==='noi'){ghi('chạm để ngừng câu');const p=P,x=p.xongLuot;p.boQua=!x;catLoi(p);p.xongLuot=x}   // chỉ ngừng câu đang nói
@@ -137,5 +137,5 @@ async function lenBanMoi(){                       // Chrome có thể mở bản
 }
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)lenBanMoi()});
 setInterval(()=>{if(!P)lenBanMoi()},3600000);
-nghi();capTroi();giuSang();lenBanMoi();dongBo();layCongCu();chayDB();
+nghi();capTroi();giuSang();lenBanMoi();dongBo();layCongCu();kiemGiong();chayDB();
 window.DU=true;   // tới đây là mọi tệp đã nạp đủ

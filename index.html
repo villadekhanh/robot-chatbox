@@ -123,6 +123,9 @@ small{color:#9aa8bd;font-size:14px;line-height:1.45}
   <label>Robot tự xưng là<input id="xung" maxlength="40"></label>
   <label>Nhân vật<select id="vai"></select></label>
   <label>Cách nói chuyện<select id="duong"><option value="tudong">Tự động: giọng hay, hết lượt thì chuyển tiết kiệm</option><option value="tietkiem">Luôn tiết kiệm: dùng các bộ não AI bên dưới, giọng của máy</option></select></label>
+  <label>Giọng đọc đường tiết kiệm<select id="giongNha"></select>
+    <small>Dùng dịch vụ giọng nói trên homelab nếu đã bật; lỗi hoặc chưa bật thì dùng giọng của máy (Chrome).</small></label>
+  <label class="o"><input id="ngheNha" type="checkbox">Nghe bằng homelab (không gửi âm thanh ra ngoài, dùng từ riêng của nhà; lỗi thì rơi về Chrome)</label>
   <label>Tính cách<textarea id="tinh" maxlength="1500"></textarea></label>
   <label>Giọng<select id="giong"></select></label>
   <label class="o"><input id="tim" type="checkbox">Cho phép tìm Google khi cần tin mới</label>
@@ -179,25 +182,26 @@ small{color:#9aa8bd;font-size:14px;line-height:1.45}
   <button type="button" id="caiDat" hidden>Cài ra màn hình chính</button>
   <details><summary>Nhật ký lỗi</summary><pre id="nk"></pre></details>
 </form></div>
-<script>const PHIEN_BAN=2026122901;let THIEU=false;addEventListener('error',e=>{if(e.target&&e.target.tagName==='SCRIPT')THIEU=true},true)</script>   <!-- mỗi lần đăng bản mới: tăng số này và mọi ?v= bên dưới. Robot đang mở đọc số này để tự lên bản -->
-<script src="js/kho.js?v=2026122901"></script>
-<script src="js/lich.js?v=2026122901"></script>
-<script src="js/nen.js?v=2026122901"></script>
-<script src="js/tien.js?v=2026122901"></script>
-<script src="js/cong-cu.js?v=2026122901"></script>
-<script src="js/tra-cuu.js?v=2026122901"></script>
-<script src="js/nhac-viec.js?v=2026122901"></script>
-<script src="js/tri-nho.js?v=2026122901"></script>
-<script src="js/dong-bo.js?v=2026122901"></script>
-<script src="js/loa.js?v=2026122901"></script>
-<script src="js/ban-tin.js?v=2026122901"></script>
-<script src="js/dong-ho.js?v=2026122901"></script>
-<script src="js/camera.js?v=2026122901"></script>
-<script src="js/net-mat.js?v=2026122901"></script>
-<script src="js/duong-live.js?v=2026122901"></script>
-<script src="js/duong-chu.js?v=2026122901"></script>
-<script src="js/cong-cu-nha.js?v=2026122901"></script>
-<script src="js/cai-dat.js?v=2026122901"></script>
+<script>const PHIEN_BAN=2026123001;let THIEU=false;addEventListener('error',e=>{if(e.target&&e.target.tagName==='SCRIPT')THIEU=true},true)</script>   <!-- mỗi lần đăng bản mới: tăng số này và mọi ?v= bên dưới. Robot đang mở đọc số này để tự lên bản -->
+<script src="js/kho.js?v=2026123001"></script>
+<script src="js/lich.js?v=2026123001"></script>
+<script src="js/nen.js?v=2026123001"></script>
+<script src="js/tien.js?v=2026123001"></script>
+<script src="js/cong-cu.js?v=2026123001"></script>
+<script src="js/tra-cuu.js?v=2026123001"></script>
+<script src="js/nhac-viec.js?v=2026123001"></script>
+<script src="js/tri-nho.js?v=2026123001"></script>
+<script src="js/dong-bo.js?v=2026123001"></script>
+<script src="js/loa.js?v=2026123001"></script>
+<script src="js/ban-tin.js?v=2026123001"></script>
+<script src="js/dong-ho.js?v=2026123001"></script>
+<script src="js/camera.js?v=2026123001"></script>
+<script src="js/net-mat.js?v=2026123001"></script>
+<script src="js/duong-live.js?v=2026123001"></script>
+<script src="js/giong.js?v=2026123001"></script>
+<script src="js/duong-chu.js?v=2026123001"></script>
+<script src="js/cong-cu-nha.js?v=2026123001"></script>
+<script src="js/cai-dat.js?v=2026123001"></script>
 <script>if(THIEU||!window.DU){   // một tệp nạp hụt là robot chạy sai, nên nạp lại cả trang
   document.getElementById('chu').textContent='Trang chưa tải đủ, đang thử lại…';setTimeout(()=>location.reload(),15000)}</script>
 </body>

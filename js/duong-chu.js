@@ -2,7 +2,7 @@
 'use strict';
 const HET_LUOT='Hết lượt miễn phí hôm nay. Google cấp lại vào khoảng 14 đến 15 giờ chiều.';
 function batDauChu(){
-  if(!(window.SpeechRecognition||window.webkitSpeechRecognition))return dung('Trình duyệt này không tự nghe được. '+(C.khoa?HET_LUOT:''));
+  if(!(window.SpeechRecognition||window.webkitSpeechRecognition||coNgheNha()))return dung('Trình duyệt này không tự nghe được. '+(C.khoa?HET_LUOT:''));
   const p=P={chu:true,san:true,nguon:new Set(),lich:[],trong:0,loiNghe:0,cu:Date.now(),phu:'',xongLuot:true,
     ws:{readyState:1,close(){},send(t){const v=JSON.parse(t).realtimeInput.video;if(v)p.hinh=v}}};
   if(!AM)AM=new AudioContext();AM.resume();giuSang();nhacNho(true);ghi('đường tiết kiệm');
@@ -10,7 +10,15 @@ function batDauChu(){
 }
 function nghe(p){
   if(P!==p||p.tai)return;
-  const K=window.SpeechRecognition||window.webkitSpeechRecognition,t=p.tai=new K();let cau='',khac=[];
+  const ma=(VAI[C.vai]||{}).ma;
+  if(typeof coNgheNha==='function'&&coNgheNha(ma))return ngheNha(p,()=>ngheChrome(p));
+  return ngheChrome(p);
+}
+function ngheChrome(p){
+  if(P!==p||p.tai)return;
+  const K=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!K)return dung('Trình duyệt này không tự nghe được.');
+  const t=p.tai=new K();let cau='',khac=[];
   t.lang=(VAI[C.vai]||{}).ma||'vi-VN';t.interimResults=true;t.maxAlternatives=3;
   t.onresult=e=>{t.coTieng=true;moMic();let x='';for(const q of e.results){x+=q[0].transcript;if(q.isFinal){cau=x;khac=e.results.length===1?[...q].slice(1).map(y=>String(y.transcript||'').trim()):[]}}if(x.trim())noi('“'+x.trim().slice(-180)+'”')};
   t.onerror=e=>{
@@ -188,12 +196,16 @@ async function traLoi(p,cau,khac=[]){              // khac: các cách nghe khá
   }
 }
 function taoDoc(p){                                 // đọc dần từng câu; het() là không còn gì thêm
-  const mieng=$('mieng');let cho=0,con=0,dong=false,xong=false,bat=false;
+  const mieng=$('mieng');let cho=0,con=0,dong=false,xong=false,bat=false,hangNha=Promise.resolve();
   const ket=()=>{if(xong)return;xong=true;clearTimeout(p.henDoc);clearInterval(p.nhip);mieng.style.transform='';p.nguon.delete(d);
     if(P!==p)return;p.boQua=false;hetCau(p);if(P===p)setTimeout(()=>nghe(p),250)};
   const canh=()=>{clearTimeout(p.henDoc);if(cho)p.henDoc=setTimeout(()=>{ghi('đọc quá lâu');d.stop()},8000+con*130)};
-  const d={gui:0,tat:false,huy:null,
-    stop(){d.tat=true;if(d.huy)d.huy();speechSynthesis.cancel();ket()},
+  const noiChrome=(x,lang,qua)=>{const u=new SpeechSynthesisUtterance(x);u.lang=lang;
+    u.onstart=()=>{if(p.t0){dem('tra_loi',Date.now()-p.t0);p.t0=0}if(P===p&&!xong){noi(x);netMat(x);lacGat(dongTac(x))}};
+    u.onerror=e=>{if(e.error==='not-allowed')p.biChan=true;if(e.error==='canceled'||e.error==='interrupted'){if(!xong)d.stop();return}ghi('đọc lỗi: '+e.error);qua()};
+    u.onend=qua;speechSynthesis.speak(u)};
+  const d={gui:0,tat:false,huy:null,huyDs:[],nguonNha:new Set(),
+    stop(){d.tat=true;if(d.huy)d.huy();for(const h of d.huyDs)h();d.huyDs=[];for(const q of d.nguonNha){q.onended=null;try{q.stop()}catch(e){}}d.nguonNha.clear();speechSynthesis.cancel();ket()},
     het(){dong=true;if(!cho)ket()},
     cap(t,cuoi){                                    // t: toàn bộ câu trả lời tới lúc này; chỉ đọc phần mới đã trọn câu
       let m=t.slice(d.gui);if(!cuoi){const k=/^[\s\S]*[.!?…\n]["”)]*\s/.exec(m);if(!k)return;m=k[0]}
@@ -207,12 +219,16 @@ function taoDoc(p){                                 // đọc dần từng câu;
         p.nhip=setInterval(()=>{mieng.style.transform=cho?'scaleY('+(.2+Math.random()*.7).toFixed(2)+')':''},120)}
       if(!cho){noi(t.slice(0,220));netMat(t)}
       p.phu=t;
-      for(const x of cac){const u=new SpeechSynthesisUtterance(x);let roi=false;cho++;con+=x.length;
-        u.lang=ma&&!/[ăâđêôơưàáảãạằắẳẵặầấẩẫậèéẻẽẹềếểễệìíỉĩịòóỏõọồốổỗộờớởỡợùúủũụừứửữựỳýỷỹỵ]/i.test(x)?ma:'vi-VN';
+      for(const x of cac){let roi=false;cho++;con+=x.length;
+        const lang=ma&&!/[ăâđêôơưàáảãạằắẳẵặầấẩẫậèéẻẽẹềếểễệìíỉĩịòóỏõọồốổỗộờớởỡợùúủũụừứửữựỳýỷỹỵ]/i.test(x)?ma:'vi-VN';
         const qua=()=>{if(roi||xong)return;roi=true;cho--;con-=x.length;canh();if(!cho&&dong)ket()};
-        u.onstart=()=>{if(p.t0){dem('tra_loi',Date.now()-p.t0);p.t0=0}if(P===p&&!xong){noi(x);netMat(x);lacGat(dongTac(x))}};
-        u.onerror=e=>{if(e.error==='not-allowed')p.biChan=true;if(e.error==='canceled'||e.error==='interrupted'){if(!xong)d.stop();return}ghi('đọc lỗi: '+e.error);qua()};
-        u.onend=qua;speechSynthesis.speak(u)}
+        if(typeof dungGiongNha==='function'&&dungGiongNha()){
+          hangNha=hangNha.then(async()=>{
+            if(xong||d.tat||P!==p)return qua();
+            const ok=await phatCauNha(p,d,x,lang,()=>{if(p.t0){dem('tra_loi',Date.now()-p.t0);p.t0=0}if(P===p&&!xong){noi(x);netMat(x);lacGat(dongTac(x))}});
+            if(ok||xong||d.tat||P!==p)qua();else if(p.biChan)qua();else noiChrome(x,lang,qua);
+          });
+        }else noiChrome(x,lang,qua)}
       canh();
     }};
   return d;

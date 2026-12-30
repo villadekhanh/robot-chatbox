@@ -13,7 +13,7 @@ const DIA_CHI='wss://generativelanguage.googleapis.com/ws/google.ai.generativela
 const DEM=.3;                    // giây âm thanh để dành trước khi phát, chống đứt tiếng
 const IM_LANG=90000;             // không ai nói gì thì tự nghỉ, để đỡ tốn lượt dùng
 const $=i=>document.getElementById(i);
-const MAC={khoa:'',ten:'Bống',goi:'bạn',xung:'mình',tinh:'Vui vẻ, thân thiện, hơi hài hước, trả lời ngắn gọn.',giong:'Kore',tim:true,ngat:false,sang:true,noi:'hcm',vai:'chinh',duong:'tudong',tinBat:true,tinGio:'06:15',loa:'',loaNho:true,nhoChuyen:true,saoNha:true,khoaTra:'',tran:'0.5',gopY:true};
+const MAC={khoa:'',ten:'Bống',goi:'bạn',xung:'mình',tinh:'Vui vẻ, thân thiện, hơi hài hước, trả lời ngắn gọn.',giong:'Kore',tim:true,ngat:false,sang:true,noi:'hcm',vai:'chinh',duong:'tudong',giongNha:'truc-ly',ngheNha:true,tinBat:true,tinGio:'06:15',loa:'',loaNho:true,nhoChuyen:true,saoNha:true,khoaTra:'',tran:'0.5',gopY:true};
 const GIONG={Kore:'Kore',Puck:'Puck',Charon:'Charon',Aoede:'Aoede',Fenrir:'Fenrir',Zephyr:'Zephyr'};
 let C={...MAC};try{C={...MAC,...JSON.parse(localStorage.getItem('chatbox')||'{}')}}catch(e){}
 const VAI={
