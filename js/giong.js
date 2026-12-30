@@ -108,7 +108,7 @@ function ngheNha(p,roi){
   if(P!==p||p.tai)return;
   const ma=(VAI[C.vai]||{}).ma,tieng=tiengCua(ma),n=nha();
   if(!n)return roi();
-  let huy=false,daChot=false,dangNoi=false,im=0,khung=0,nen=0,nNen=0,tien=[],ghiAm=[],ctrl=null,canhKhung=null,sr=16000,minBytes=6400;
+  let huy=false,daChot=false,dangNoi=false,im=0,khung=0,nen=0,nNen=0,soTieng=0,tien=[],ghiAm=[],ctrl=null,canhKhung=null,sr=16000,minBytes=16000;
   const tatCanh=()=>{if(canhKhung){clearTimeout(canhKhung);canhKhung=null}};
   const dungNghe=()=>{huy=true;tatCanh();if(ctrl)ctrl.abort();if(p.nutThu)p.nutThu.port.onmessage=null};
   const tai=p.tai={abort:dungNghe};
@@ -138,8 +138,8 @@ function ngheNha(p,roi){
         ghi('nghe nhà lỗi '+r.status);if(P===p&&p.tai===tai){p.tai=null;roi()}return;
       }
       const j=await r.json(),cau=String(j.cau||'').trim();
-      if(P!==p||p.tai!==tai)return;p.tai=null;
-      if(cau){p.trong=0;p.loiNghe=0;noi('“'+cau.slice(-180)+'”');traLoi(p,cau,[])}
+      if(P!==p||p.tai!==tai)return;
+      if(cau){p.tai=null;p.trong=0;p.loiNghe=0;noi('“'+cau.slice(-180)+'”');traLoi(p,cau,[])}
       else{ghi('nghe nhà rỗng');chotTrong()}
     }catch(e){
       if(huy||P!==p||p.tai!==tai)return;
@@ -150,8 +150,8 @@ function ngheNha(p,roi){
     if(!ok||huy||P!==p||p.tai!==tai)return;
     sr=(p.vao&&p.vao.sampleRate)||16000;
     const msK=1600*1000/sr;
-    const nTien=Math.max(2,Math.round(500/msK)),nNenMax=Math.max(2,Math.round(250/msK)),nIm=Math.max(3,Math.round(1100/msK)),nCho=Math.max(10,Math.round(6000/msK)),nToiDa=Math.max(20,Math.round(15000/msK));
-    minBytes=Math.round(sr*2*0.2);
+    const nBoDau=Math.max(1,Math.round(300/msK)),nTien=Math.max(3,Math.round(600/msK)),nNenMax=Math.max(2,Math.round(250/msK)),nIm=Math.max(3,Math.round(1100/msK)),nCho=Math.max(10,Math.round(6000/msK)),nToiDa=Math.max(20,Math.round(15000/msK));
+    minBytes=Math.round(sr*2*0.5);
     veMic();
     canhKhung=setTimeout(()=>{
       if(huy||daChot||P!==p||p.tai!==tai||khung>0)return;
@@ -162,12 +162,13 @@ function ngheNha(p,roi){
       if(huy||daChot||P!==p||p.tai!==tai)return;
       const b=e.data,s16=new Int16Array(b);let sum=0;for(let i=0;i<s16.length;i++){const v=s16[i]/32768;sum+=v*v}
       const rms=Math.sqrt(sum/Math.max(1,s16.length));khung++;if(khung===1)tatCanh();
+      if(khung<=nBoDau)return;                      // bỏ ~300ms đầu (tiếng chạm màn hình)
       if(!dangNoi){
         tien.push(b);if(tien.length>nTien)tien.shift();
         if(nNen<nNenMax){nen+=Math.min(rms,0.025);nNen++;return}
         const nguongBat=Math.max(0.015,Math.min(0.06,(nen/nNen)*2.8));
-        if(rms>=nguongBat){dangNoi=true;ghiAm=tien;tien=[];im=0;noi('Đang nghe…')}
-        else if(khung>nCho){daChot=true;if(p.nutThu)p.nutThu.port.onmessage=null;chotTrong()}
+        if(rms>=nguongBat){soTieng++;if(soTieng>=3){dangNoi=true;ghiAm=tien;tien=[];im=0;noi('Đang nghe…')}}
+        else{soTieng=0;if(khung>nCho){daChot=true;if(p.nutThu)p.nutThu.port.onmessage=null;chotTrong()}}
       }else{
         ghiAm.push(b);
         const nguongBat=Math.max(0.015,Math.min(0.06,(nen/Math.max(1,nNen))*2.8));
