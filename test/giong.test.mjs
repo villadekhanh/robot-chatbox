@@ -139,3 +139,33 @@ test('sao lưu giữ giongNha và ngheNha',()=>{
     assert.equal(r.e('C.ngheNha'),false);
   }finally{r.dong()}
 });
+
+test('taoWav ghi đúng sampleRate 48000 khi AudioContext không chịu 16000',()=>{
+  const r=mo({luu:L(),traLoi:()=>json({})});
+  try{
+    const w=r.e('taoWav(new Uint8Array(400),48000)');
+    const dv=new DataView(w.buffer,w.byteOffset,44);
+    assert.equal(dv.getUint32(24,true),48000);
+    assert.equal(dv.getUint32(28,true),96000);
+  }finally{r.dong()}
+});
+
+test('STT nhà: không có khung âm thanh từ AudioWorklet thì tự rơi về Chrome',async()=>{
+  const r=mo({luu:L(),traLoi:()=>json({})});
+  try{
+    r.g.AudioContext=class{
+      constructor(){this.state='running';this.sampleRate=48000;this.audioWorklet={addModule:async()=>{}}}
+      async resume(){this.state='running'}
+      createMediaStreamSource(){return{connect(){}}}
+    };
+    r.g.AudioWorkletNode=class{constructor(){this.port={onmessage:null}}};
+    r.g.URL={createObjectURL:()=>'blob:x',revokeObjectURL(){}};
+    r.g.navigator={onLine:true,mediaDevices:{getUserMedia:async()=>({getTracks:()=>[{stop(){}}]})}};
+    r.e('GIONG_NHA.nghe=["vi"];GIONG_NHA.loiNghe=0');
+    r.batDau();
+    r.e('window.__roi=false;ngheNha(P,()=>{window.__roi=true})');
+    for(let i=0;i<200&&!r.e('window.__roi');i++)await new Promise(x=>setTimeout(x,3));
+    assert.equal(r.e('window.__roi'),true);
+    assert.ok(r.e('GIONG_NHA.loiNghe>Date.now()'));
+  }finally{r.dong()}
+});

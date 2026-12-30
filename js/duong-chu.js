@@ -6,6 +6,10 @@ function batDauChu(){
   const p=P={chu:true,san:true,nguon:new Set(),lich:[],trong:0,loiNghe:0,cu:Date.now(),phu:'',xongLuot:true,
     ws:{readyState:1,close(){},send(t){const v=JSON.parse(t).realtimeInput.video;if(v)p.hinh=v}}};
   if(!AM)AM=new AudioContext();AM.resume();giuSang();nhacNho(true);ghi('đường tiết kiệm');
+  if(typeof coNgheNha==='function'&&coNgheNha((VAI[C.vai]||{}).ma)){
+    try{p.vao=new AudioContext({sampleRate:16000});p.vao.resume()}catch(e){}
+    trangThai('noi_mang');nghe(p);return;
+  }
   trangThai('noi_mang');setTimeout(()=>nghe(p),300);
 }
 function nghe(p){

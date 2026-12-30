@@ -27,17 +27,19 @@ function veGiong(){
   if(chon&&!seen.has(chon))opts.push(new Option(chon,chon));
   u.replaceChildren(...opts);u.value=chon||'';
 }
-function taoWav16k(pcm){
+const moAm=(c,ms=350)=>c.state==='running'?Promise.resolve():Promise.race([Promise.resolve(c.resume()).catch(()=>{}),new Promise(r=>setTimeout(r,ms))]);
+function taoWav(pcm,sr=16000){
+  sr=Math.max(8000,Math.min(96000,Math.round(sr)||16000));
   const b=new Uint8Array(44+pcm.byteLength),v=new DataView(b.buffer),w=(o,s)=>{for(let i=0;i<s.length;i++)b[o+i]=s.charCodeAt(i)};
   w(0,'RIFF');v.setUint32(4,36+pcm.byteLength,true);w(8,'WAVEfmt ');v.setUint32(16,16,true);
-  v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,16000,true);v.setUint32(28,32000,true);
+  v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,sr,true);v.setUint32(28,sr*2,true);
   v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,pcm.byteLength,true);
   b.set(pcm,44);return b;
 }
 async function phatCauNha(p,d,cau,ma,batDau){
   const n=nha();if(!n||d.tat||P!==p)return false;
   if(!AM)AM=new AudioContext();
-  try{await AM.resume()}catch(e){}
+  await moAm(AM,350);
   if(AM.state!=='running'){p.biChan=true;return false}
   const c=new AbortController(),tieng=tiengCua(ma),huy=()=>c.abort();
   d.huyDs=(d.huyDs||[]);d.huyDs.push(huy);
@@ -89,9 +91,11 @@ async function phatCauNha(p,d,cau,ma,batDau){
   }finally{d.huyDs=d.huyDs.filter(x=>x!==huy)}
 }
 async function moMicNha(p){
-  if(p.mic&&p.vao&&p.nutThu){if(p.vao.state!=='running')await p.vao.resume();return true}
-  p.vao=new AudioContext({sampleRate:16000});await p.vao.resume();
-  p.mic=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
+  if(!p.vao)p.vao=new AudioContext({sampleRate:16000});
+  await moAm(p.vao,400);
+  if(p.vao.state!=='running')throw Error('AudioContext chưa chạy');
+  if(p.mic&&p.nutThu)return true;
+  if(!p.mic)p.mic=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
   if(P!==p)return false;
   const u=URL.createObjectURL(new Blob([THU],{type:'text/javascript'}));
   await p.vao.audioWorklet.addModule(u);URL.revokeObjectURL(u);
@@ -104,28 +108,31 @@ function ngheNha(p,roi){
   if(P!==p||p.tai)return;
   const ma=(VAI[C.vai]||{}).ma,tieng=tiengCua(ma),n=nha();
   if(!n)return roi();
-  let huy=false,daChot=false,dangNoi=false,im=0,khung=0,nen=0,nNen=0,tien=[],ghiAm=[],ctrl=null;
-  const dungNghe=()=>{huy=true;if(ctrl)ctrl.abort();if(p.nutThu)p.nutThu.port.onmessage=null};
+  let huy=false,daChot=false,dangNoi=false,im=0,khung=0,nen=0,nNen=0,tien=[],ghiAm=[],ctrl=null,canhKhung=null,sr=16000,minBytes=6400;
+  const tatCanh=()=>{if(canhKhung){clearTimeout(canhKhung);canhKhung=null}};
+  const dungNghe=()=>{huy=true;tatCanh();if(ctrl)ctrl.abort();if(p.nutThu)p.nutThu.port.onmessage=null};
   const tai=p.tai={abort:dungNghe};
   const t0=Date.now();trangThai('noi_mang');noi('Đợi chút…');
   const veMic=()=>{if(P===p&&p.tai===tai&&document.body.dataset.s!=='nghe'){dem('mo_mic',Date.now()-t0);trangThai('nghe');noi('Nói đi, '+C.ten+' đang nghe…')}};
   const chotTrong=()=>{
+    tatCanh();
     if(P!==p||p.tai!==tai)return;p.tai=null;
     if(docBotGiuaChung(p))return;
     dem('nghe_trong');if(++p.trong>=3)return dung('','im lặng lâu');
     setTimeout(()=>nghe(p),300);
   };
   const gui=async()=>{
+    tatCanh();
     if(daChot||huy||P!==p||p.tai!==tai)return;daChot=true;
     if(p.nutThu)p.nutThu.port.onmessage=null;
     const tong=ghiAm.reduce((s,b)=>s+b.byteLength,0);
-    if(tong<6400)return chotTrong();               // ngắn hơn 0,2 giây: bỏ
+    if(tong<minBytes)return chotTrong();            // ngắn hơn 0,2 giây: bỏ
     const pcm=new Uint8Array(tong);let o=0;for(const b of ghiAm){pcm.set(new Uint8Array(b),o);o+=b.byteLength}
-    trangThai('nghi');ctrl=new AbortController();
+    trangThai('nghi');noi('Đang hiểu…');ctrl=new AbortController();
     const he=setTimeout(()=>ctrl&&ctrl.abort(),20000);
     try{
       const r=await fetch(n.dc+'/giong/nghe?tieng='+tieng,{method:'POST',signal:ctrl.signal,referrerPolicy:'no-referrer',
-        headers:{'Content-Type':'audio/wav',Authorization:'Bearer '+n.khoa},body:taoWav16k(pcm)});
+        headers:{'Content-Type':'audio/wav',Authorization:'Bearer '+n.khoa},body:taoWav(pcm,sr)});
       if(!r.ok){
         GIONG_NHA.loiNghe=Date.now()+(r.status===404||r.status===503?3600000:60000);
         ghi('nghe nhà lỗi '+r.status);if(P===p&&p.tai===tai){p.tai=null;roi()}return;
@@ -133,7 +140,7 @@ function ngheNha(p,roi){
       const j=await r.json(),cau=String(j.cau||'').trim();
       if(P!==p||p.tai!==tai)return;p.tai=null;
       if(cau){p.trong=0;p.loiNghe=0;noi('“'+cau.slice(-180)+'”');traLoi(p,cau,[])}
-      else chotTrong();
+      else{ghi('nghe nhà rỗng');chotTrong()}
     }catch(e){
       if(huy||P!==p||p.tai!==tai)return;
       GIONG_NHA.loiNghe=Date.now()+60000;ghi('nghe nhà không trả lời');p.tai=null;roi();
@@ -141,25 +148,36 @@ function ngheNha(p,roi){
   };
   moMicNha(p).then(ok=>{
     if(!ok||huy||P!==p||p.tai!==tai)return;
+    sr=(p.vao&&p.vao.sampleRate)||16000;
+    const msK=1600*1000/sr;
+    const nTien=Math.max(2,Math.round(500/msK)),nNenMax=Math.max(2,Math.round(250/msK)),nIm=Math.max(3,Math.round(1100/msK)),nCho=Math.max(10,Math.round(6000/msK)),nToiDa=Math.max(20,Math.round(15000/msK));
+    minBytes=Math.round(sr*2*0.2);
     veMic();
+    canhKhung=setTimeout(()=>{
+      if(huy||daChot||P!==p||p.tai!==tai||khung>0)return;
+      daChot=true;if(p.nutThu)p.nutThu.port.onmessage=null;
+      GIONG_NHA.loiNghe=Date.now()+60000;ghi('micro nhà không có tiếng, sang Chrome');p.tai=null;roi();
+    },2000);
     p.nutThu.port.onmessage=e=>{
       if(huy||daChot||P!==p||p.tai!==tai)return;
       const b=e.data,s16=new Int16Array(b);let sum=0;for(let i=0;i<s16.length;i++){const v=s16[i]/32768;sum+=v*v}
-      const rms=Math.sqrt(sum/Math.max(1,s16.length));khung++;
+      const rms=Math.sqrt(sum/Math.max(1,s16.length));khung++;if(khung===1)tatCanh();
       if(!dangNoi){
-        tien.push(b);if(tien.length>5)tien.shift();
-        if(nNen<3){nen+=rms;nNen++;return}
-        const nguong=Math.max(0.015,(nen/nNen)*3.2);
-        if(rms>=nguong){dangNoi=true;ghiAm=tien;tien=[];im=0}
-        else if(khung>60){daChot=true;if(p.nutThu)p.nutThu.port.onmessage=null;chotTrong()}
+        tien.push(b);if(tien.length>nTien)tien.shift();
+        if(nNen<nNenMax){nen+=Math.min(rms,0.025);nNen++;return}
+        const nguongBat=Math.max(0.015,Math.min(0.06,(nen/nNen)*2.8));
+        if(rms>=nguongBat){dangNoi=true;ghiAm=tien;tien=[];im=0;noi('Đang nghe…')}
+        else if(khung>nCho){daChot=true;if(p.nutThu)p.nutThu.port.onmessage=null;chotTrong()}
       }else{
         ghiAm.push(b);
-        const nguong=Math.max(0.012,(nen/Math.max(1,nNen))*2.5);
-        if(rms<nguong)im++;else im=0;
-        if(im>=11||ghiAm.length>=150)gui();
+        const nguongBat=Math.max(0.015,Math.min(0.06,(nen/Math.max(1,nNen))*2.8));
+        const nguongTat=Math.max(0.010,nguongBat*0.7);
+        if(rms<nguongTat)im++;else im=0;
+        if(im>=nIm||ghiAm.length>=nToiDa)gui();
       }
     };
   }).catch(e=>{
+    tatCanh();
     if(huy||P!==p||p.tai!==tai)return;p.tai=null;
     if(e&&e.name==='NotAllowedError')return dung('Chưa được phép dùng micro. Hãy cho phép trong cài đặt trang của Chrome.');
     GIONG_NHA.loiNghe=Date.now()+60000;ghi('không mở được micro nhà, sang Chrome');roi();
