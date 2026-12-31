@@ -20,7 +20,7 @@ function veNao(){
     a.textContent=n.loai==='gemini'?'Gemini'+(C.khoa?'':' (chưa có khóa)'):n.ten+' · '+n.mau;
     const nut=(t,ten,f,tat)=>{const b=document.createElement('button');b.type='button';b.textContent=t;b.setAttribute('aria-label',ten+' '+n.ten);b.disabled=!!tat;b.onclick=f;h.append(b)};
     nut('↑','Đưa lên',()=>{[NAO[i-1],NAO[i]]=[NAO[i],NAO[i-1]];luuNao();veNao()},!i);
-    if(n.loai!=='gemini'){nut('Sửa','Sửa',()=>suaNao(n));nut('Xóa','Xóa',()=>{if(!confirm('Xóa '+n.ten+' và khóa của hãng này?'))return;const cu=coi();NAO=NAO.filter(x=>x!==n);doiNha(cu);luuNao();if(dangSua===n.id)dongSua();veNao()})}
+    if(n.loai!=='gemini'){nut('Sửa','Sửa',()=>suaNao(n));nut('Xóa','Xóa',()=>{if(!confirm('Xóa '+n.ten+' và khóa của hãng này?'))return;const cu=coi();NAO=NAO.filter(x=>x!==n);doiNha(cu);luuNao();if(typeof kiemGiong==='function')kiemGiong(true);if(dangSua===n.id)dongSua();veNao()})}
     l.append(a,h);u.append(l)});
 }
 function suaNao(n){
@@ -80,8 +80,14 @@ function nhapSaoLuu(j){
   const c=j.cai_dat||{},chon={giong:Object.keys(GIONG),vai:Object.keys(VAI),noi:Object.keys(NOI),duong:['tudong','tietkiem']};if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(c.tinGio))delete c.tinGio;if(!/^\d{1,3}(\.\d{1,2})?$/.test(c.tran))delete c.tran;
   for(const k in MAC)if(typeof c[k]===typeof MAC[k]&&(!chon[k]||chon[k].includes(c[k]))&&(!/^khoa/.test(k)||c[k]))C[k]=typeof c[k]==='string'?c[k].slice(0,1500):c[k];
   if(Array.isArray(j.nao)){
-    const moi=chuanNao(j.nao).map(n=>{const cu=NAO.find(x=>x.id===n.id);return n.loai==='openai'&&!n.khoa&&cu&&cu.dc===n.dc?{...n,khoa:cu.khoa}:n});   // chỉ giữ khóa cũ khi đúng địa chỉ cũ
-    NAO=chuanNao([...moi,...NAO.filter(x=>!moi.some(n=>n.id===x.id))]);
+    const ghep=new Set();
+    const moi=chuanNao(j.nao).map(n=>{
+      if(n.loai!=='openai')return n;
+      const cu=NAO.find(x=>x.id===n.id)||(!n.khoa?NAO.find(x=>x.loai==='openai'&&!ghep.has(x.id)&&x.dc===n.dc&&x.khoa):null);
+      if(cu&&cu.dc===n.dc){ghep.add(cu.id);return !n.khoa&&cu.khoa?{...n,khoa:cu.khoa}:n}
+      return n;
+    });
+    NAO=chuanNao([...moi,...NAO.filter(x=>!ghep.has(x.id)&&!moi.some(n=>n.id===x.id))]);
   }
   for(const x of Array.isArray(j.nho)?j.nho:[])if(typeof x==='string'&&x.trim()&&NHO.length<40&&!NHO.includes(x.trim().slice(0,200)))NHO.push(x.trim().slice(0,200));
   for(const x of Array.isArray(j.nhac)?j.nhac:[])if(x&&typeof x==='object'){
@@ -92,7 +98,7 @@ function nhapSaoLuu(j){
   if(j.ds&&typeof j.ds==='object'&&!Array.isArray(j.ds))for(const[k,v]of Object.entries(j.ds).slice(0,10))if(Array.isArray(v)&&(DSACH[k]||Object.keys(DSACH).length<10)){const d=[...new Set([...(Object.hasOwn(DSACH,k)?DSACH[k]:[]),...v.filter(x=>typeof x==='string'&&x.trim()).map(x=>x.slice(0,100))])].slice(0,60);if(d.length)DSACH[k.slice(0,40)]=d}
   for(const x of Array.isArray(j.tu)?j.tu:[])if(typeof x==='string'&&x.trim()&&TU.length<40&&!TU.includes(x.trim().slice(0,60)))TU.push(x.trim().slice(0,60));
   CAT('chatbox-tom',TOM);CAT('chatbox-dsach',DSACH);CAT('chatbox-tu',TU);
-  HET={};CAT('chatbox-het',HET);CAT('chatbox',C);luuNao();CAT('chatbox-nho',NHO);dongBo();
+  HET={};CAT('chatbox-het',HET);CAT('chatbox',C);luuNao();CAT('chatbox-nho',NHO);dongBo();if(typeof kiemGiong==='function')kiemGiong(true);
 }
 $('slXuat').onclick=()=>{const a=document.createElement('a'),u=URL.createObjectURL(new Blob([JSON.stringify(taoSaoLuu($('slKhoa').checked),null,1)],{type:'application/json'}));
   a.href=u;a.download='robot-sao-luu-'+new Date().toLocaleDateString('sv-SE')+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),10000);$('slBao').textContent='Đã lưu vào thư mục Tải xuống.'};
@@ -118,7 +124,7 @@ $('nut').onclick=moCai;$('dong').onclick=()=>{dongSua();$('cai').hidden=true;ngh
 $('f').onsubmit=e=>{e.preventDefault();
   if(dangSua!==null&&($('nKhoa').value||$('nMau').value)){$('nBao').textContent='Hãy bấm "Lưu hãng này" hoặc "Hủy" trước.';$('nSua').scrollIntoView({block:'center'});return}
   const khoaCu=C.khoa+'|'+C.khoaTra;
-  for(const k in MAC)C[k]=typeof MAC[k]==='boolean'?$(k).checked:$(k).value.trim()||MAC[k];
+  for(const k in MAC)C[k]=typeof MAC[k]==='boolean'?$(k).checked:k==='giongNha'?$(k).value.trim():$(k).value.trim()||MAC[k];
   if(C.khoa+'|'+C.khoaTra!==khoaCu){HET={};CAT('chatbox-het',HET)}
   CAT('chatbox',C);$('cai').hidden=true;nghi();capTroi();if(khoaMan&&!C.sang)khoaMan.release().catch(()=>{});giuSang()};
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&P)dung('','rời trang hoặc tắt màn hình');giuSang();if(!document.hidden)dongHo()});

@@ -321,3 +321,32 @@ test('STT nhà: bot xong lúc đang chờ nghe thì không kẹt; đang nói th�
     assert.ok(r.e('P.tai'));
   }finally{r.dong()}
 });
+
+test('nhapSaoLuu gộp cổng cùng địa chỉ khi bản sao thiếu khóa, không sinh trùng; khác địa chỉ vẫn không chép khóa',()=>{
+  const r=mo({luu:{chatbox:{khoa:'',duong:'tietkiem',tinBat:false},'chatbox-nao':[{id:'may-moi',loai:'openai',ten:'iPhone',dc:'https://nha.example/v1',khoa:'khoa-iphone',mau:'m',hinh:true}]},traLoi:()=>json({bat:true,giong:[],nghe:['vi']})});
+  try{
+    const ban={loai:'robot-chatbox',ban:1,cai_dat:{ten:'Na',giongNha:'truc-ly'},nao:[{id:'may-cu',loai:'openai',ten:'Chatgpt',dc:'https://nha.example/v1',mau:'m',hinh:true,nhac:true}]};
+    r.e(`nhapSaoLuu(${JSON.stringify(ban)})`);
+    const ds=r.lay("NAO.filter(n=>n.loai==='openai')");
+    assert.equal(ds.length,1);
+    assert.equal(ds[0].id,'may-cu');
+    assert.equal(ds[0].khoa,'khoa-iphone');
+    assert.equal(ds[0].nhac,true);
+    // Địa chỉ khác thì không được chép khóa sang
+    const la={loai:'robot-chatbox',ban:1,nao:[{id:'may-la',loai:'openai',ten:'La',dc:'https://ke-xau.example/v1',mau:'m'}]};
+    r.e(`nhapSaoLuu(${JSON.stringify(la)})`);
+    assert.equal(r.e("NAO.find(n=>n.id==='may-la').khoa"),'');
+    assert.equal(r.e("NAO.find(n=>n.id==='may-cu').khoa"),'khoa-iphone');
+  }finally{r.dong()}
+});
+
+test('Cài đặt lưu được giọng của máy (Chrome) rỗng, không nhảy lại về truc-ly',()=>{
+  const r=mo({luu:L({giongNha:'truc-ly'}),traLoi:()=>json({})});
+  try{
+    r.e('GIONG_NHA.doc=true;GIONG_NHA.loiDoc=0;moCai()');
+    r.els.giongNha.value='';
+    r.els.f.onsubmit({preventDefault(){}});
+    assert.equal(r.e('C.giongNha'),'');
+    assert.equal(r.e('dungGiongNha()'),false);
+  }finally{r.dong()}
+});
