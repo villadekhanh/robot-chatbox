@@ -102,7 +102,7 @@ test('STT nhà: ghi âm WAV gửi /giong/nghe rồi traLoi; lỗi thì rơi về
     const noi=new Int16Array(1600).fill(5000).buffer;
     for(let i=0;i<6;i++)onMsg({data:im});    // bỏ 300ms đầu + hiệu chỉnh nền
     for(let i=0;i<5;i++)onMsg({data:noi});   // đang nói (>=3 khung liên tiếp)
-    for(let i=0;i<9;i++)onMsg({data:im});   // ngưng nói -> chốt câu
+    for(let i=0;i<11;i++)onMsg({data:im});   // ngưng nói -> chốt câu
     for(let i=0;i<200&&!daGui;i++)await new Promise(x=>setTimeout(x,3));
     assert.ok(daGui);
     assert.match(daGui.u,/\/giong\/nghe\?tieng=vi$/);
@@ -119,7 +119,7 @@ test('STT nhà: ghi âm WAV gửi /giong/nghe rồi traLoi; lỗi thì rơi về
     assert.ok(onMsg);
     for(let i=0;i<6;i++)onMsg({data:im});
     for(let i=0;i<5;i++)onMsg({data:noi});
-    for(let i=0;i<9;i++)onMsg({data:im});
+    for(let i=0;i<11;i++)onMsg({data:im});
     for(let i=0;i<200&&!r.e('window.__roi');i++)await new Promise(x=>setTimeout(x,3));
     roiCalled=r.e('window.__roi');
     assert.equal(roiCalled,true);
@@ -216,8 +216,74 @@ test('STT nhà: cổng trả rỗng không bị kẹt ở Đang hiểu',async()=
     const im=new Int16Array(1600).buffer,noi=new Int16Array(1600).fill(5000).buffer;
     for(let i=0;i<6;i++)onMsg({data:im});
     for(let i=0;i<5;i++)onMsg({data:noi});
-    for(let i=0;i<9;i++)onMsg({data:im});
+    for(let i=0;i<11;i++)onMsg({data:im});
     for(let i=0;i<100&&r.e('P.trong')===0;i++)await new Promise(x=>setTimeout(x,3));
     assert.equal(r.e('P.trong'),1);
+  }finally{r.dong()}
+});
+
+test('STT nhà: 2 khung tiếng nói liên tiếp đủ để gửi /giong/nghe',async()=>{
+  const r=mo({luu:L(),traLoi:()=>json({})});
+  try{
+    let onMsg=null,gui=0;
+    r.g.AudioContext=class{
+      constructor(){this.state='running';this.sampleRate=16000;this.audioWorklet={addModule:async()=>{}}}
+      async resume(){this.state='running'}
+      createMediaStreamSource(){return{connect(){}}}
+    };
+    r.g.AudioWorkletNode=class{constructor(){this.port={set onmessage(f){onMsg=f},get onmessage(){return onMsg}}}};
+    r.g.URL={createObjectURL:()=>'blob:x',revokeObjectURL(){}};
+    r.g.navigator={onLine:true,mediaDevices:{getUserMedia:async()=>({getTracks:()=>[{stop(){}}]})}};
+    r.g.fetch=async u=>{if(u.includes('/giong/nghe')){gui++;return json({cau:'Chào em',tieng:'vi'})}return json({choices:[{message:{content:'Chào anh.'}}]})};
+    r.e('GIONG_NHA.nghe=["vi"];GIONG_NHA.loiNghe=0;GIONG_NHA.rong=0');
+    r.batDau();
+    r.e('ngheNha(P,()=>{})');
+    for(let i=0;i<50&&!onMsg;i++)await new Promise(x=>setTimeout(x,2));
+    const im=new Int16Array(1600).buffer,noi=new Int16Array(1600).fill(5000).buffer;
+    for(let i=0;i<6;i++)onMsg({data:im});
+    for(let i=0;i<2;i++)onMsg({data:noi});
+    for(let i=0;i<11;i++)onMsg({data:im});
+    for(let i=0;i<100&&gui===0;i++)await new Promise(x=>setTimeout(x,3));
+    assert.equal(gui,1);
+  }finally{r.dong()}
+});
+
+test('STT nhà: nghe rỗng lần 1 nhắc nói lại, lần 2 liên tiếp rơi về Chrome kể cả phiên mới',async()=>{
+  const r=mo({luu:L(),traLoi:()=>json({})});
+  try{
+    let onMsg=null;
+    r.g.AudioContext=class{
+      constructor(){this.state='running';this.sampleRate=16000;this.audioWorklet={addModule:async()=>{}}}
+      async resume(){this.state='running'}
+      createMediaStreamSource(){return{connect(){}}}
+    };
+    r.g.AudioWorkletNode=class{constructor(){this.port={set onmessage(f){onMsg=f},get onmessage(){return onMsg}}}};
+    r.g.URL={createObjectURL:()=>'blob:x',revokeObjectURL(){}};
+    r.g.navigator={onLine:true,mediaDevices:{getUserMedia:async()=>({getTracks:()=>[{stop(){}}]})}};
+    r.g.fetch=async()=>json({cau:'',tieng:'vi'});
+    r.e('GIONG_NHA.nghe=["vi"];GIONG_NHA.loiNghe=0;GIONG_NHA.rong=0;GIONG_NHA.lucRong=0');
+    r.batDau();
+    r.e('window.__roi=false;ngheNha(P,()=>{window.__roi=true})');
+    for(let i=0;i<50&&!onMsg;i++)await new Promise(x=>setTimeout(x,2));
+    const im=new Int16Array(1600).buffer,noi=new Int16Array(1600).fill(5000).buffer;
+    for(let i=0;i<6;i++)onMsg({data:im});
+    for(let i=0;i<3;i++)onMsg({data:noi});
+    for(let i=0;i<11;i++)onMsg({data:im});
+    for(let i=0;i<100&&r.e('P.trong')===0;i++)await new Promise(x=>setTimeout(x,3));
+    assert.equal(r.e('P.trong'),1);
+    assert.equal(r.e('window.__roi'),false);
+    assert.equal(r.els.chu.textContent,'Chưa nghe rõ, bạn nói lại nhé…');
+    // Tạo phiên mới mô phỏng người dùng chạm tắt rồi mở lại
+    onMsg=null;
+    r.batDau();
+    r.e('P.tai=null;window.__roi=false;ngheNha(P,()=>{window.__roi=true})');
+    for(let i=0;i<50&&!onMsg;i++)await new Promise(x=>setTimeout(x,2));
+    for(let i=0;i<6;i++)onMsg({data:im});
+    for(let i=0;i<3;i++)onMsg({data:noi});
+    for(let i=0;i<11;i++)onMsg({data:im});
+    for(let i=0;i<100&&!r.e('window.__roi');i++)await new Promise(x=>setTimeout(x,3));
+    assert.equal(r.e('window.__roi'),true);
+    assert.ok(r.e('GIONG_NHA.loiNghe>Date.now()'));
+    assert.equal(r.e('GIONG_NHA.rong'),0);
   }finally{r.dong()}
 });

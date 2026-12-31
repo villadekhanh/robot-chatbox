@@ -1,6 +1,6 @@
 // Giọng đọc và nghe tiếng Việt qua dịch vụ vina-tts trên homelab. Lỗi hoặc chưa bật thì rơi về Chrome.
 'use strict';
-const GIONG_NHA={doc:false,nghe:[],giong:[],luc:0,loiDoc:0,loiNghe:0};
+const GIONG_NHA={doc:false,nghe:[],giong:[],luc:0,loiDoc:0,loiNghe:0,rong:0,lucRong:0};
 const tiengCua=ma=>/^en/i.test(ma||'')?'en':'vi';
 const dungGiongNha=()=>!!(C.giongNha&&GIONG_NHA.doc&&GIONG_NHA.loiDoc<Date.now()&&nha());
 const coNgheNha=ma=>!!(C.ngheNha&&GIONG_NHA.nghe.includes(tiengCua(ma))&&GIONG_NHA.loiNghe<Date.now()&&nha());
@@ -121,12 +121,12 @@ function ngheNha(p,roi){
   const tai=p.tai={abort:dungNghe};
   const t0=Date.now();trangThai('noi_mang');noi('Đợi chút…');
   const veMic=()=>{if(P===p&&p.tai===tai&&document.body.dataset.s!=='nghe'){dem('mo_mic',Date.now()-t0);trangThai('nghe');noi('Nói đi, '+C.ten+' đang nghe…')}};
-  const chotTrong=()=>{
+  const chotTrong=(cho=300)=>{
     tatCanh();
     if(P!==p||p.tai!==tai)return;p.tai=null;
     if(docBotGiuaChung(p))return;
     dem('nghe_trong');if(++p.trong>=3)return dung('','im lặng lâu');
-    setTimeout(()=>nghe(p),300);
+    setTimeout(()=>nghe(p),cho);
   };
   const gui=async()=>{
     tatCanh();
@@ -146,8 +146,19 @@ function ngheNha(p,roi){
       }
       const j=await r.json(),cau=String(j.cau||'').trim();
       if(P!==p||p.tai!==tai)return;
-      if(cau){p.tai=null;p.trong=0;p.loiNghe=0;noi('“'+cau.slice(-180)+'”');traLoi(p,cau,[])}
-      else{ghi('nghe nhà rỗng');chotTrong()}
+      if(cau){GIONG_NHA.rong=0;p.tai=null;p.trong=0;p.loiNghe=0;noi('“'+cau.slice(-180)+'”');traLoi(p,cau,[])}
+      else{
+        ghi('nghe nhà rỗng');
+        const nay=Date.now();
+        GIONG_NHA.rong=(nay-(GIONG_NHA.lucRong||0)<120000?(GIONG_NHA.rong||0):0)+1;
+        GIONG_NHA.lucRong=nay;
+        if(GIONG_NHA.rong>=2){
+          GIONG_NHA.rong=0;GIONG_NHA.loiNghe=nay+60000;
+          ghi('nghe nhà rỗng liên tiếp, sang Chrome');
+          p.tai=null;roi();return;
+        }
+        noi('Chưa nghe rõ, bạn nói lại nhé…');chotTrong(700);
+      }
     }catch(e){
       if(huy||P!==p||p.tai!==tai)return;
       GIONG_NHA.loiNghe=Date.now()+60000;ghi('nghe nhà không trả lời');p.tai=null;roi();
@@ -157,7 +168,7 @@ function ngheNha(p,roi){
     if(!ok||huy||P!==p||p.tai!==tai)return;
     sr=(p.vao&&p.vao.sampleRate)||16000;
     const msK=1600*1000/sr;
-    const nBoDau=Math.max(1,Math.round(300/msK)),nTien=Math.max(3,Math.round(600/msK)),nNenMax=Math.max(2,Math.round(250/msK)),nIm=Math.max(3,Math.round(900/msK)),nCho=Math.max(10,Math.round(6000/msK)),nToiDa=Math.max(20,Math.round(15000/msK));
+    const nBoDau=Math.max(1,Math.round(300/msK)),nTien=Math.max(3,Math.round(800/msK)),nNenMax=Math.max(2,Math.round(250/msK)),nIm=Math.max(3,Math.round(1100/msK)),nCho=Math.max(10,Math.round(6000/msK)),nToiDa=Math.max(20,Math.round(15000/msK));
     minBytes=Math.round(sr*2*0.5);
     veMic();
     canhKhung=setTimeout(()=>{
@@ -172,14 +183,14 @@ function ngheNha(p,roi){
       if(khung<=nBoDau)return;                      // bỏ ~300ms đầu (tiếng chạm màn hình)
       if(!dangNoi){
         tien.push(b);if(tien.length>nTien)tien.shift();
-        if(nNen<nNenMax){nen+=Math.min(rms,0.025);nNen++;return}
-        const nguongBat=Math.max(0.015,Math.min(0.06,(nen/nNen)*2.8));
-        if(rms>=nguongBat){soTieng++;if(soTieng>=3){dangNoi=true;ghiAm=tien;tien=[];im=0;noi('Đang nghe…')}}
+        if(nNen<nNenMax){nen+=Math.min(rms,0.015);nNen++;return}
+        const nguongBat=Math.max(0.012,Math.min(0.033,(nen/nNen)*2.2));
+        if(rms>=nguongBat){soTieng++;if(soTieng>=2){dangNoi=true;ghiAm=tien;tien=[];im=0;noi('Đang nghe…')}}
         else{soTieng=0;if(khung>nCho){daChot=true;if(p.nutThu)p.nutThu.port.onmessage=null;chotTrong()}}
       }else{
         ghiAm.push(b);
-        const nguongBat=Math.max(0.015,Math.min(0.06,(nen/Math.max(1,nNen))*2.8));
-        const nguongTat=Math.max(0.010,nguongBat*0.7);
+        const nguongBat=Math.max(0.012,Math.min(0.033,(nen/Math.max(1,nNen))*2.2));
+        const nguongTat=Math.max(0.008,nguongBat*0.65);
         if(rms<nguongTat)im++;else im=0;
         if(im>=nIm||ghiAm.length>=nToiDa)gui();
       }
