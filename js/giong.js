@@ -117,7 +117,8 @@ function ngheNha(p,roi){
   if(!n)return roi();
   let huy=false,daChot=false,dangNoi=false,im=0,khung=0,nen=0,nNen=0,soTieng=0,tien=[],ghiAm=[],ctrl=null,canhKhung=null,sr=16000,minBytes=16000;
   const tatCanh=()=>{if(canhKhung){clearTimeout(canhKhung);canhKhung=null}};
-  const dungNghe=()=>{huy=true;tatCanh();if(ctrl)ctrl.abort();if(p.nutThu)p.nutThu.port.onmessage=null};
+  const dungNghe=()=>{huy=true;tatCanh();if(ctrl)ctrl.abort();if(p.nutThu)p.nutThu.port.onmessage=null;
+    if(P===p&&p.tai===tai){p.tai=null;if(!docBotGiuaChung(p)&&P===p)setTimeout(()=>nghe(p),300)}};
   const tai=p.tai={abort:dungNghe};
   const t0=Date.now();trangThai('noi_mang');noi('Đợi chút…');
   const veMic=()=>{if(P===p&&p.tai===tai&&document.body.dataset.s!=='nghe'){dem('mo_mic',Date.now()-t0);trangThai('nghe');noi('Nói đi, '+C.ten+' đang nghe…')}};
@@ -185,7 +186,7 @@ function ngheNha(p,roi){
         tien.push(b);if(tien.length>nTien)tien.shift();
         if(nNen<nNenMax){nen+=Math.min(rms,0.015);nNen++;return}
         const nguongBat=Math.max(0.012,Math.min(0.033,(nen/nNen)*2.2));
-        if(rms>=nguongBat){soTieng++;if(soTieng>=2){dangNoi=true;ghiAm=tien;tien=[];im=0;noi('Đang nghe…')}}
+        if(rms>=nguongBat){soTieng++;if(soTieng>=2){dangNoi=true;tai.coTieng=true;ghiAm=tien;tien=[];im=0;noi('Đang nghe…')}}
         else{soTieng=0;if(khung>nCho){daChot=true;if(p.nutThu)p.nutThu.port.onmessage=null;chotTrong()}}
       }else{
         ghiAm.push(b);

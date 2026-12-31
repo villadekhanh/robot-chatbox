@@ -35,8 +35,9 @@ async function docBanTin(){
     ghi('bản tin');
     const thu=new Date().getDay(),[w,ds,ck]=await Promise.all([thoiTiet('').catch(()=>null),layTin(true).catch(e=>{ghi('không lấy được tin: '+(e.message||e));return null}),thu?chungKhoan('VNINDEX').then(x=>(x.chi_so||[])[0]||null).catch(()=>null):null,layBao()]);
     if(P||!$('bao').hidden)return;                  // người dùng đã bắt đầu nói chuyện, hoặc chuông nhắc đang reo
-    const bao=[...TIN_NHA.splice(0),...(BOT_NOI.length?[layBotNoi()]:[])];
-    docTo(loiBanTin(w,ds,{ck,bao}),'Bản tin sáng đã sẵn sàng','hết bản tin',()=>{TIN_NHA.unshift(...bao);docBanTin()});   // bị chặn tiếng thì lần chạm sau vẫn còn đủ
+    const bao=[...TIN_NHA.splice(0),...(BOT_NOI.length?[layBotNoi()]:[])],loi=loiBanTin(w,ds,{ck,bao});
+    if(typeof ghiDaDoc==='function')ghiDaDoc('Bản tin sáng: '+loi);
+    docTo(loi,'Bản tin sáng đã sẵn sàng','hết bản tin',()=>{TIN_NHA.unshift(...bao);docBanTin()});   // bị chặn tiếng thì lần chạm sau vẫn còn đủ
   }finally{dangTin=false}
 }
 function moiNghe(tua='Bản tin sáng đã sẵn sàng',lam=docBanTin){                                 // Chrome chưa cho phát tiếng vì từ lúc mở trang chưa ai chạm

@@ -287,3 +287,37 @@ test('STT nhà: nghe rỗng lần 1 nhắc nói lại, lần 2 liên tiếp rơi
     assert.equal(r.e('GIONG_NHA.rong'),0);
   }finally{r.dong()}
 });
+
+test('STT nhà: bot xong lúc đang chờ nghe thì không kẹt; đang nói thì không cắt ngang',async()=>{
+  const r=mo({luu:L(),traLoi:()=>json({})});
+  try{
+    let onMsg=null;
+    r.g.AudioContext=class{
+      constructor(){this.state='running';this.sampleRate=16000;this.audioWorklet={addModule:async()=>{}}}
+      async resume(){this.state='running'}
+      createMediaStreamSource(){return{connect(){}}}
+    };
+    r.g.AudioWorkletNode=class{constructor(){this.port={set onmessage(f){onMsg=f},get onmessage(){return onMsg}}}};
+    r.g.URL={createObjectURL:()=>'blob:x',revokeObjectURL(){}};
+    r.g.navigator={onLine:true,mediaDevices:{getUserMedia:async()=>({getTracks:()=>[{stop(){}}]})}};
+    r.e('GIONG_NHA.nghe=["vi"];GIONG_NHA.loiNghe=0;GIONG_NHA.doc=false');
+    r.batDau();
+    r.e('ngheNha(P,()=>{})');
+    for(let i=0;i<50&&!onMsg;i++)await new Promise(x=>setTimeout(x,2));
+    r.e("BOT_NOI=[{ma:'v1',noi:'Bot làm xong rồi.',tt:'xong'}];docViecBot()");
+    for(let i=0;i<50&&!r.doc.length;i++)await new Promise(x=>setTimeout(x,3));
+    assert.deepEqual(r.doc,['Bot làm xong rồi.']);
+    // Khi đã bắt tiếng nói thì coTieng=true, docViecBot không cắt ngang
+    onMsg=null;r.doc.length=0;
+    r.e('if(P.doc)P.doc.stop();P.tai=null;BOT_NOI=[];ngheNha(P,()=>{})');
+    for(let i=0;i<50&&!onMsg;i++)await new Promise(x=>setTimeout(x,2));
+    const im=new Int16Array(1600).buffer,noi=new Int16Array(1600).fill(5000).buffer;
+    for(let i=0;i<6;i++)onMsg({data:im});
+    for(let i=0;i<2;i++)onMsg({data:noi});
+    assert.equal(r.e('P.tai&&P.tai.coTieng'),true);
+    r.e("BOT_NOI=[{ma:'v2',noi:'Chưa được chen.',tt:'xong'}];docViecBot()");
+    await new Promise(x=>setTimeout(x,20));
+    assert.deepEqual(r.doc,[]);
+    assert.ok(r.e('P.tai'));
+  }finally{r.dong()}
+});

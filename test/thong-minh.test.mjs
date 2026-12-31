@@ -86,3 +86,14 @@ test('Gói 2.2 & 3: camXuc gửi đúng mood và prefetch nạp trước câu k�
     assert.equal(r.e('P.nguon.size'),0);
   }finally{r.dong()}
 });
+
+test('TIN_DA_DOC ghi nhận cả chuông nhắc việc và bản tin sáng',async()=>{
+  const r=mo({luu:{...L(),chatbox:{khoa:'',duong:'tietkiem',tinBat:true,giongNha:'truc-ly',ngheNha:true}},traLoi:q=>q.url.includes('open-meteo')?json({current:{temperature_2m:28,apparent_temperature:30,relative_humidity_2m:70,weather_code:0},daily:{weather_code:[0,0],temperature_2m_max:[32,32],temperature_2m_min:[24,24],precipitation_probability_max:[10,10]}}):q.url.endsWith('/tin')?json({muc:[{nguon:'VnExpress',tieu_de:'Tin thử'}]}):json({})});
+  try{
+    r.g.AudioContext=class{constructor(){this.state='running';this.currentTime=0;this.destination={}}async resume(){}createOscillator(){return{frequency:{value:0},connect(){return{connect(){}}},start(){},stop(){}}}createGain(){return{gain:{setValueAtTime(){},linearRampToValueAtTime(){},exponentialRampToValueAtTime(){}},connect(){return{connect(){}}}}}};
+    r.e("reoChuong({id:1,u:'n-1',t:Date.now(),nd:'Uống nước'});dongBao()");
+    assert.ok(r.e("TIN_DA_DOC.some(x=>x.nd.includes('Nhắc việc: Uống nước'))"));
+    await r.e('docBanTin()');
+    assert.ok(r.e("TIN_DA_DOC.some(x=>x.nd.includes('Bản tin sáng:'))"));
+  }finally{r.dong()}
+});

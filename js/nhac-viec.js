@@ -48,7 +48,7 @@ function reoChuong(x){
   sauBao=null;$('baoDuoi').textContent='Chạm để tắt';
   if(P)dung('','có nhắc việc');
   nhacNho(true);
-  $('baoGio').textContent=(Date.now()-x.t>120000?'Đã lỡ lúc ':'')+luc(x.t);$('baoChu').textContent=ndNhac(x);$('bao').hidden=false;ghi('nhắc việc');
+  $('baoGio').textContent=(Date.now()-x.t>120000?'Đã lỡ lúc ':'')+luc(x.t);$('baoChu').textContent=ndNhac(x);$('bao').hidden=false;ghi('nhắc việc');if(typeof ghiDaDoc==='function')ghiDaDoc('Nhắc việc: '+ndNhac(x));
   let n=0;const k=()=>{tieng();if(navigator.vibrate)navigator.vibrate([300,150,300]);if(n%4===1&&window.speechSynthesis){const u=new SpeechSynthesisUtterance(C.goi+' ơi, '+ndNhac(x));u.lang='vi-VN';speechSynthesis.speak(u)}if(++n>30){clearInterval(reo)}};
   k();reo=setInterval(k,4000);
 }
