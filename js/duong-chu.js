@@ -164,13 +164,22 @@ async function goiChu(p,d){                         // hỏi lần lượt từn
   }
   throw{dung:coTam?'':bao||(het?(ds.length===1&&ds[0].k==='gemini'?HET_LUOT:'Các bộ não AI đều đang hết lượt. Chờ một lát rồi thử lại.'):'')};
 }
+async function loiTat(p,cau){                         // vài lệnh siêu quen trả lời ngay, không tốn lượt gọi AI
+  if(p.choXN||(VAI[C.vai]||{}).ma)return'';
+  const x=cauTron(cau);
+  if(/^(?:(?:bây giờ|hiện tại) )?mấy giờ(?: rồi)?(?: em| ơi| vậy| thế| nhỉ| nhé| ạ)*$/u.test(x)){const d=new Date(),m=d.getMinutes();return`Bây giờ là ${d.getHours()} giờ${m?' '+m:''}.`}
+  if(/^(?:hôm nay (?:là )?)?(?:ngày )?(?:mấy|bao nhiêu)(?: âm lịch)?(?: rồi)?(?: em| ơi| vậy| thế| nhỉ| nhé| ạ)*$/u.test(x)||/^(?:hôm nay )?mùng mấy(?: âm)?(?: rồi)?(?: em| ơi| vậy| thế| nhỉ| nhé| ạ)*$/u.test(x)){const d=new Date(),a=amLich(d);return`Hôm nay là ${d.toLocaleDateString('vi-VN',{weekday:'long'})}, ngày ${d.getDate()} tháng ${d.getMonth()+1}${a?', tức '+amNoi(a)+' âm lịch':''}.`}
+  if(/^(?:dừng|tắt|ngừng) nhạc(?: đi| nhé| lại| giúp| em| ạ)*$/u.test(x)){const k=await dungLoa(p,{lenh:'tam_dung'});return k.loi?'':'Dừng nhạc rồi nhé.'}
+  if(/^(?:vặn )?nhỏ nhạc(?: lại| đi| xuống| một chút| chút| nhé| em| ạ)*$/u.test(x)){const k=await dungLoa(p,{lenh:'am_luong',thay_doi:-15});return k.loi?'':`Âm lượng ${k.am_luong} phần trăm.`}
+  if(/^(?:vặn )?(?:to|lớn) nhạc(?: lên| đi| một chút| chút| nhé| em| ạ)*$/u.test(x)){const k=await dungLoa(p,{lenh:'am_luong',thay_doi:15});return k.loi?'':`Âm lượng ${k.am_luong} phần trăm.`}
+  return''}
 async function traLoi(p,cau,khac=[]){              // khac: các cách nghe khác của máy, chỉ để AI đoán; lời đồng ý chỉ xét câu chính
   khac=[...new Set(khac)].filter(x=>x&&cauTron(x)!==cauTron(cau)).slice(0,2);if(khac.length)dem('nghe_khac');
   const moc=p.lich.length,anh=()=>CAM&&p.hinh?[{inlineData:p.hinh}]:[],d=p.doc=taoDoc(p);
   const catLich=()=>{while(p.lich.length>24||(p.lich.length&&!(p.lich[0].role==='user'&&p.lich[0].parts[0].text)))p.lich.shift()};
   robotVua(p);keLai(p,'Người dùng',cau);p.t0=Date.now();trangThai('nghi');ngheSai(cau);p.lich.push({role:'user',parts:[{text:cau+(khac.length?'\n(Máy còn đoán là: '+khac.join('; ')+')':'')},...anh()]});
   try{
-    const y=await traLoiDongY(p,cau);if(P!==p)return;if(y){p.lich.push({role:'model',parts:[{text:y}]});catLich();d.cap(y,true);return d.het()}
+    const y=await traLoiDongY(p,cau)||await loiTat(p,cau);if(P!==p)return;if(y){p.lich.push({role:'model',parts:[{text:y}]});catLich();d.cap(y,true);return d.het()}
     for(let i=0;i<5;i++){
       if(d.tat){p.lich.push({role:'model',parts:[{text:'…'}]});return catLich()}   // người dùng đã chạm để ngừng
       d.gui=0;const n=await goiChu(p,d);if(P!==p)return;
@@ -200,7 +209,7 @@ async function traLoi(p,cau,khac=[]){              // khac: các cách nghe khá
   }
 }
 function taoDoc(p){                                 // đọc dần từng câu; het() là không còn gì thêm
-  const mieng=$('mieng');let cho=0,con=0,dong=false,xong=false,bat=false,hangNha=Promise.resolve();
+  const mieng=$('mieng');let cho=0,con=0,dong=false,xong=false,bat=false,hangNha=Promise.resolve(),qNha=[],dangBom=false;
   const ket=()=>{if(xong)return;xong=true;clearTimeout(p.henDoc);clearInterval(p.nhip);mieng.style.transform='';p.nguon.delete(d);
     if(P!==p)return;p.boQua=false;hetCau(p);if(P===p)setTimeout(()=>nghe(p),250)};
   const canh=()=>{clearTimeout(p.henDoc);if(cho)p.henDoc=setTimeout(()=>{ghi('đọc quá lâu');d.stop()},8000+con*130)};
@@ -208,8 +217,24 @@ function taoDoc(p){                                 // đọc dần từng câu;
     u.onstart=()=>{if(p.t0){dem('tra_loi',Date.now()-p.t0);p.t0=0}if(P===p&&!xong){noi(x);netMat(x);lacGat(dongTac(x))}};
     u.onerror=e=>{if(e.error==='not-allowed')p.biChan=true;if(e.error==='canceled'||e.error==='interrupted'){if(!xong)d.stop();return}ghi('đọc lỗi: '+e.error);qua()};
     u.onend=qua;speechSynthesis.speak(u)};
+  const bomNha=()=>{                                // nạp trước tối đa 1 câu kế tiếp trong lúc câu hiện tại đang phát
+    if(xong||d.tat||P!==p)return;
+    if(dangBom){if(qNha.length&&!qNha[0].san&&dungGiongNha())qNha[0].san=taiCauNha(p,d,qNha[0].x,qNha[0].lang,qNha[0].cx);return}
+    if(!qNha.length)return;
+    dangBom=true;const muc=qNha.shift();
+    if(!muc.san&&dungGiongNha())muc.san=taiCauNha(p,d,muc.x,muc.lang,muc.cx);
+    if(qNha.length&&!qNha[0].san&&dungGiongNha())qNha[0].san=taiCauNha(p,d,qNha[0].x,qNha[0].lang,qNha[0].cx);
+    hangNha=hangNha.then(async()=>{
+      try{
+        if(xong||d.tat||P!==p)return muc.qua();
+        if(!dungGiongNha()){muc.san=null;return noiChrome(muc.x,muc.lang,muc.qua)}
+        const ok=await phatCauNha(p,d,muc.x,muc.lang,()=>{if(p.t0){dem('tra_loi',Date.now()-p.t0);p.t0=0}if(P===p&&!xong){noi(muc.x);netMat(muc.x);lacGat(dongTac(muc.x))}},muc.cx,muc.san);
+        if(ok||xong||d.tat||P!==p||p.biChan)muc.qua();else noiChrome(muc.x,muc.lang,muc.qua);
+      }finally{dangBom=false;bomNha()}
+    });
+  };
   const d={gui:0,tat:false,huy:null,huyDs:[],nguonNha:new Set(),
-    stop(){d.tat=true;if(d.huy)d.huy();for(const h of d.huyDs)h();d.huyDs=[];for(const q of d.nguonNha){q.onended=null;try{q.stop()}catch(e){}}d.nguonNha.clear();speechSynthesis.cancel();ket()},
+    stop(){d.tat=true;qNha=[];if(d.huy)d.huy();for(const h of d.huyDs)h();d.huyDs=[];for(const q of d.nguonNha){q.onended=null;try{q.stop()}catch(e){}}d.nguonNha.clear();speechSynthesis.cancel();ket()},
     het(){dong=true;if(!cho)ket()},
     cap(t,cuoi){                                    // t: toàn bộ câu trả lời tới lúc này; chỉ đọc phần mới đã trọn câu
       let m=t.slice(d.gui);if(!cuoi){const k=/^[\s\S]*[.!?…\n]["”)]*\s/.exec(m);if(!k)return;m=k[0]}
@@ -223,16 +248,15 @@ function taoDoc(p){                                 // đọc dần từng câu;
         p.nhip=setInterval(()=>{mieng.style.transform=cho?'scaleY('+(.2+Math.random()*.7).toFixed(2)+')':''},120)}
       if(!cho){noi(t.slice(0,220));netMat(t)}
       p.phu=t;
+      let coNha=false;
       for(const x of cac){let roi=false;cho++;con+=x.length;
         const lang=ma&&!/[ăâđêôơưàáảãạằắẳẵặầấẩẫậèéẻẽẹềếểễệìíỉĩịòóỏõọồốổỗộờớởỡợùúủũụừứửữựỳýỷỹỵ]/i.test(x)?ma:'vi-VN';
         const qua=()=>{if(roi||xong)return;roi=true;cho--;con-=x.length;canh();if(!cho&&dong)ket()};
         if(typeof dungGiongNha==='function'&&dungGiongNha()){
-          hangNha=hangNha.then(async()=>{
-            if(xong||d.tat||P!==p)return qua();
-            const ok=await phatCauNha(p,d,x,lang,()=>{if(p.t0){dem('tra_loi',Date.now()-p.t0);p.t0=0}if(P===p&&!xong){noi(x);netMat(x);lacGat(dongTac(x))}});
-            if(ok||xong||d.tat||P!==p)qua();else if(p.biChan)qua();else noiChrome(x,lang,qua);
-          });
+          const cx=typeof camXuc==='function'?camXuc(x):'';
+          qNha.push({x,lang,cx,qua,san:null});coNha=true;
         }else noiChrome(x,lang,qua)}
+      if(coNha)bomNha();
       canh();
     }};
   return d;

@@ -49,10 +49,12 @@ function docViecBot(){
 function docBotGiuaChung(p){
   if(!BOT_NOI.length||p.choXN)return false;
   p.trong=0;const d=p.doc=taoDoc(p);d.phat(layBotNoi());d.het();return true}
+let TIN_DA_DOC=[];                                  // các tin robot vừa tự đọc trong 2 giờ gần nhất, để hỏi lại được
+const ghiDaDoc=nd=>{nd=String(nd||'').trim();if(!nd)return;TIN_DA_DOC=[...TIN_DA_DOC.filter(x=>Date.now()-x.t<7200000),{t:Date.now(),nd:nd.slice(0,220)}].slice(-5)};
 function layBotNoi(){
   const ds=BOT_NOI;BOT_NOI=[];ghi('đọc kết quả của bot');
   CAT('chatbox-viec-bot',LAY('chatbox-viec-bot',[]).flatMap(y=>{const x=ds.find(z=>z.ma===y.ma);return!x?[y]:x.tt==='duyet'?[{...y,duyet:1}]:[]}));
-  return ds.map(x=>x.noi).join(' ')}
+  const kq=ds.map(x=>x.noi).join(' ');ghiDaDoc(kq);return kq}
 // ---------- homelab có điều muốn báo: robot nhận rồi đọc, robot không nhận thì homelab gửi ra điện thoại ----------
 let TIN_NHA=[],dangLayBao=false,nghiBao=0;
 const raNoi=()=>{const g=new Date().getHours();return!P&&!dangTin&&g>=6&&g<22&&!document.hidden&&$('cai').hidden&&$('bao').hidden};
@@ -62,7 +64,7 @@ async function layBao(){                            // chỉ nhận khi đọc �
     if(r.ok)TIN_NHA.push(...((await r.json()).noi||[]).filter(x=>typeof x==='string'))}catch(e){}finally{dangLayBao=false}}
 async function xemBao(){
   if(!raNoi()||sapBanTin())return;if(!TIN_NHA.length)await layBao();
-  if(TIN_NHA.length&&raNoi())docTo(`${C.goi[0].toUpperCase()+C.goi.slice(1)} ơi. `+TIN_NHA.splice(0).join(' '),'Homelab có điều cần báo','hết tin homelab')}
+  if(TIN_NHA.length&&raNoi()){const nd=TIN_NHA.splice(0).join(' ');ghiDaDoc(nd);docTo(`${C.goi[0].toUpperCase()+C.goi.slice(1)} ơi. `+nd,'Homelab có điều cần báo','hết tin homelab')}}
 setInterval(xemBao,30000);
 async function doiKhoa(){                           // đang dùng khóa chung của cổng thì xin khóa riêng, để mất máy chỉ phải bỏ một khóa
   const n=C.saoNha&&DB_OK&&nha();if(!n||P||!n.khoa||n.khoa.startsWith('tb-')||!$('cai').hidden)return;

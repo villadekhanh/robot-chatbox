@@ -36,21 +36,28 @@ function taoWav(pcm,sr=16000){
   v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,pcm.byteLength,true);
   b.set(pcm,44);return b;
 }
-async function phatCauNha(p,d,cau,ma,batDau){
+function taiCauNha(p,d,cau,ma,cx){               // nạp trước một câu TTS từ homelab để giảm khựng giữa các câu
+  const n=nha();if(!n||d.tat||P!==p)return null;
+  const c=new AbortController(),tieng=tiengCua(ma),huy=()=>c.abort();
+  d.huyDs=(d.huyDs||[]);d.huyDs.push(huy);
+  const cho=AbortSignal.timeout?AbortSignal.timeout(20000):null;
+  const sig=cho&&AbortSignal.any?AbortSignal.any([c.signal,cho]):c.signal;
+  const body={cau,giong:C.giongNha,tieng,...(cx&&tieng==='vi'?{cam_xuc:cx}:{})};
+  const pr=fetch(n.dc+'/giong/noi',{method:'POST',signal:sig,referrerPolicy:'no-referrer',
+    headers:{'Content-Type':'application/json',Authorization:'Bearer '+n.khoa},body:JSON.stringify(body)}).catch(e=>({__loi:e}));
+  return{pr,huy};
+}
+async function phatCauNha(p,d,cau,ma,batDau,cx,san){
   const n=nha();if(!n||d.tat||P!==p)return false;
   if(!AM)AM=new AudioContext();
   await moAm(AM,350);
   if(AM.state!=='running'){p.biChan=true;return false}
-  const c=new AbortController(),tieng=tiengCua(ma),huy=()=>c.abort();
-  d.huyDs=(d.huyDs||[]);d.huyDs.push(huy);
+  const job=san||taiCauNha(p,d,cau,ma,cx);if(!job)return false;
   d.nguonNha=d.nguonNha||new Set();
   let daPhat=false,gio=0,rate=48000,hdr=new Uint8Array(0),du=new Uint8Array(0),doi=[];
-  const cho=AbortSignal.timeout?AbortSignal.timeout(20000):null;
-  const sig=cho&&AbortSignal.any?AbortSignal.any([c.signal,cho]):c.signal;
   try{
-    const r=await fetch(n.dc+'/giong/noi',{method:'POST',signal:sig,referrerPolicy:'no-referrer',
-      headers:{'Content-Type':'application/json',Authorization:'Bearer '+n.khoa},
-      body:JSON.stringify({cau,giong:C.giongNha,tieng})});
+    const r=await job.pr;
+    if(r&&r.__loi)throw r.__loi;
     if(!r.ok){
       GIONG_NHA.loiDoc=Date.now()+(r.status===404||r.status===503?3600000:60000);
       ghi('giọng nhà lỗi '+r.status);return false;
@@ -88,7 +95,7 @@ async function phatCauNha(p,d,cau,ma,batDau){
     if(d.tat||P!==p||e.name==='AbortError')return daPhat;
     if(!daPhat){GIONG_NHA.loiDoc=Date.now()+60000;ghi('giọng nhà không trả lời');return false}
     return true;
-  }finally{d.huyDs=d.huyDs.filter(x=>x!==huy)}
+  }finally{d.huyDs=(d.huyDs||[]).filter(x=>x!==job.huy)}
 }
 async function moMicNha(p){
   if(!p.vao)p.vao=new AudioContext({sampleRate:16000});
@@ -150,7 +157,7 @@ function ngheNha(p,roi){
     if(!ok||huy||P!==p||p.tai!==tai)return;
     sr=(p.vao&&p.vao.sampleRate)||16000;
     const msK=1600*1000/sr;
-    const nBoDau=Math.max(1,Math.round(300/msK)),nTien=Math.max(3,Math.round(600/msK)),nNenMax=Math.max(2,Math.round(250/msK)),nIm=Math.max(3,Math.round(1100/msK)),nCho=Math.max(10,Math.round(6000/msK)),nToiDa=Math.max(20,Math.round(15000/msK));
+    const nBoDau=Math.max(1,Math.round(300/msK)),nTien=Math.max(3,Math.round(600/msK)),nNenMax=Math.max(2,Math.round(250/msK)),nIm=Math.max(3,Math.round(900/msK)),nCho=Math.max(10,Math.round(6000/msK)),nToiDa=Math.max(20,Math.round(15000/msK));
     minBytes=Math.round(sr*2*0.5);
     veMic();
     canhKhung=setTimeout(()=>{

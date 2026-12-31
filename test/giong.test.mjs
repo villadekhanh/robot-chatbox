@@ -102,7 +102,7 @@ test('STT nhà: ghi âm WAV gửi /giong/nghe rồi traLoi; lỗi thì rơi về
     const noi=new Int16Array(1600).fill(5000).buffer;
     for(let i=0;i<6;i++)onMsg({data:im});    // bỏ 300ms đầu + hiệu chỉnh nền
     for(let i=0;i<5;i++)onMsg({data:noi});   // đang nói (>=3 khung liên tiếp)
-    for(let i=0;i<11;i++)onMsg({data:im});   // ngưng nói -> chốt câu
+    for(let i=0;i<9;i++)onMsg({data:im});   // ngưng nói -> chốt câu
     for(let i=0;i<200&&!daGui;i++)await new Promise(x=>setTimeout(x,3));
     assert.ok(daGui);
     assert.match(daGui.u,/\/giong\/nghe\?tieng=vi$/);
@@ -119,7 +119,7 @@ test('STT nhà: ghi âm WAV gửi /giong/nghe rồi traLoi; lỗi thì rơi về
     assert.ok(onMsg);
     for(let i=0;i<6;i++)onMsg({data:im});
     for(let i=0;i<5;i++)onMsg({data:noi});
-    for(let i=0;i<11;i++)onMsg({data:im});
+    for(let i=0;i<9;i++)onMsg({data:im});
     for(let i=0;i<200&&!r.e('window.__roi');i++)await new Promise(x=>setTimeout(x,3));
     roiCalled=r.e('window.__roi');
     assert.equal(roiCalled,true);
@@ -216,7 +216,7 @@ test('STT nhà: cổng trả rỗng không bị kẹt ở Đang hiểu',async()=
     const im=new Int16Array(1600).buffer,noi=new Int16Array(1600).fill(5000).buffer;
     for(let i=0;i<6;i++)onMsg({data:im});
     for(let i=0;i<5;i++)onMsg({data:noi});
-    for(let i=0;i<11;i++)onMsg({data:im});
+    for(let i=0;i<9;i++)onMsg({data:im});
     for(let i=0;i<100&&r.e('P.trong')===0;i++)await new Promise(x=>setTimeout(x,3));
     assert.equal(r.e('P.trong'),1);
   }finally{r.dong()}

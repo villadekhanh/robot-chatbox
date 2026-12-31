@@ -14,3 +14,8 @@ const SAI=/(đừng\s+)?(?:nháy mắt|thả tim|mắt (?:trái |hình )?tim|(?:
 function ngheSai(t){                                // người dùng bảo làm động tác hay nét mặt
   if(BAO.test(t))lacGat(dongTac(t));const m=SAI.exec(t);if(m&&!m[1])netMat(m[0].replace(/ngạc nhiên/i,'bất ngờ'));return BAO.test(t)||!!m}
 let henMat;function netMat(t){let tot=null,o=-1;const d=t.slice(-70);for(const[k,re]of MAT){const i=d.search(re);if(i>o){o=i;tot=k}}if(tot==='buon'&&/buồn ngủ|buồn cười/i.test(d))tot=/buồn cười/i.test(d)?'vui':'buonngu';if(tot){document.body.dataset.m=tot;clearTimeout(henMat);henMat=setTimeout(()=>delete document.body.dataset.m,5000)}}
+function camXuc(t){                                 // ánh xạ nét mặt sang sắc thái giọng của vina-tts-micro
+  let tot=null,o=-1;const d=String(t||'').slice(-120);
+  for(const[k,re]of MAT){const i=d.search(re);if(i>o){o=i;tot=k}}
+  if(tot==='buon'&&/buồn ngủ|buồn cười/i.test(d))tot=/buồn cười/i.test(d)?'vui':'buonngu';
+  return tot==='vui'||tot==='nhay'?'vui':tot==='buon'?'buồn':tot==='ngac'?'ngạc nhiên':tot==='tim'||tot==='nguong'||tot==='buonngu'?'dịu dàng':''}
